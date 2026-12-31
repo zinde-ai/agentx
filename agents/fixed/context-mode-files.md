@@ -1,0 +1,1 @@
+- The user's context-mode cuts everything over 4 KB that you open or print in one piece. To see code that you change or judge, open the file with a line range (`offset` and `limit`): that is never cut. This also works for a long file, and it is better than searching for a part of the code.

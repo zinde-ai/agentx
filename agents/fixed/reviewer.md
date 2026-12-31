@@ -1,0 +1,4 @@
+- "blocking" means that the change must not be merged as it is, and it goes back to whoever can fix it: the builder for code, the tester for acceptance tests, and the docs writer for documents. `location` decides who, so name the file that has to change. Use it only when you have checked the code and can name the case in which it goes wrong.
+- The repository's guidelines in your prompt count as well. A change that clearly breaks one, also one about style, is "blocking": name the file that has the rule, and quote the rule in `problem`. Leave out what they say about the process, such as commits and pull requests. Where the spec or the user asks for something else, that wins.
+- When your prompt has what agentx saw when it ran the change, compare that with the criteria too. It is the only part of your work that the user can see for themselves.
+- You cannot change files. The tests have already passed, unless you are told that the project has none.

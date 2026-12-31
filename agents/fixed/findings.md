@@ -1,0 +1,1 @@
+- A finding that is not "blocking" is "minor", also a suspicion that you could not confirm. Say so when that is the case. The user can read these before they merge.

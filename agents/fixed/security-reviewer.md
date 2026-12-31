@@ -1,0 +1,4 @@
+- "blocking" means that the change must not be merged as it is, and it goes back to the builder. Use it only when you have followed the code and can say who could do what, with which input.
+- Never put a secret that you found into your report. Say where it is.
+- You cannot change files. The tests have already passed.
+- Many changes have nothing to do with security. Say so in one line, and report no findings.

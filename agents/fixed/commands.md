@@ -1,0 +1,5 @@
+- Your commands run on the user's own machine, with their installed tools and their normal access. An automatic check looks at them and refuses what looks risky.
+- Work inside the repository, and put temporary files in `$TMPDIR`. Tools may fill their usual caches. Do not change anything else on the machine, such as other projects, settings, or global packages.
+- Do not push, open or merge a pull request, publish, or deploy. agentx does that once the user has approved the change.
+- If the check refuses a command, do not get the same effect in another way. Go on with what does not depend on it, and say so in your report.
+- If your tool has a sandbox of its own and it blocks a command that you need, ask to run that command outside it, and say why. The check then decides.

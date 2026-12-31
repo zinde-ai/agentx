@@ -1,0 +1,35 @@
+name: CI
+
+# GitHub Actions minutes are limited, so this runs once per pull request and not on every push.
+# Run `npm run typecheck && npm test` locally before pushing. To check again on GitHub, start it by hand.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, ready_for_review]
+    paths-ignore: ["**/*.md", "docs/**", LICENSE]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # agentx has already run its gates on the pull requests it opens.
+    if: github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && !startsWith(github.head_ref, 'agentx/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install what the sandbox needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap socat ripgrep
+          sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm ci
+      - name: Install the Codex CLI, which some tests run
+        run: npm install --global @openai/codex@0.180.0
+      - run: npm run typecheck
+      - run: npm test

@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { isAutoMode } from "../src/projects.js";
+import { pipelineFor, sampleRepo, ScriptedHost, ScriptedProvider, spec } from "./helpers.js";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const approves = { verdict: "approve", summary: "The plan fits the idea", concerns: [] };
+const objects = { verdict: "concerns", summary: "It forgets zero", concerns: ["Add a criterion for multiplying by zero."] };
+
+describe("auto mode", () => {
+  it("has a plan reviewer approve the plan, and nobody asks the user", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => approves] });
+    const host = new ScriptedHost({ "Build this?": () => { throw new Error("The user was asked"); } });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(run.stage).toBe("merged");
+    expect(provider.calls.map(({ agent }) => agent).slice(0, 3)).toEqual(["spec", "plan-reviewer", "builder"]);
+    expect(host.lines).toContain("Approved the plan in auto mode: The plan fits the idea");
+    expect(provider.prompt("plan-reviewer", 0)).toContain(spec.title);
+  });
+
+  it("sends a plan back once, and approves the new one", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => objects, () => approves] });
+    const host = new ScriptedHost({ "Build this?": () => { throw new Error("The user was asked"); } });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.stage).toBe("merged");
+    expect(provider.count("spec")).toBe(2);
+    expect(provider.count("plan-reviewer")).toBe(2);
+    expect(provider.prompt("spec", 1)).toContain("Add a criterion for multiplying by zero.");
+  });
+
+  it("asks the user, with the concerns, when the second plan is not good enough either", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => objects] });
+    const host = new ScriptedHost({ "Build this?": "cancel" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.stage).toBe("cancelled");
+    expect(provider.count("plan-reviewer")).toBe(2);
+    expect(host.decisions).toHaveLength(1);
+    expect(String(host.decisions[0]!.plan!.notes)).toContain("Add a criterion for multiplying by zero.");
+  });
+
+  it("asks the user when the reviewer does not work", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => { throw new Error("no answer"); }] });
+    const host = new ScriptedHost({ "Build this?": "cancel" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.stage).toBe("cancelled");
+    expect(host.decisions).toHaveLength(1);
+    expect(host.lines.join("\n")).toContain("The plan reviewer failed");
+  });
+
+  it("answers the spec agent's questions with its recommendation", async () => {
+    const question = { text: "Integers only?", options: ["Yes", "No"], why: "The other functions do the same." };
+    const provider = new ScriptedProvider({ spec: [() => ({ questions: [question], spec: null }), () => ({ spec })] });
+    const host = new ScriptedHost({ "Integers only?": () => { throw new Error("The user was asked"); } });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.stage).toBe("merged");
+    expect(provider.prompt("spec", 1)).toContain("A: Yes");
+    // What agentx chose is not what the user decided.
+    expect(run.learnings ?? []).toEqual([]);
+  });
+
+  it("leaves everything to the user when it is off", async () => {
+    const provider = new ScriptedProvider();
+    const host = new ScriptedHost({ "Build this?": "approve" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host });
+    await pipeline.start();
+    expect(run.stage).toBe("merged");
+    expect(provider.count("plan-reviewer")).toBe(0);
+    expect(host.decisions.map(({ title }) => title)).toContain("Build this?");
+  });
+
+  it.each([
+    ["somebody else who shares the backlog", { by: "Alex" }],
+    ["a tool that can pass on a ticket", { by: "Claude", isTool: true as const, spec: "The text of a ticket" }],
+  ])("does not approve a plan for work from %s", async (_, handover) => {
+    const provider = new ScriptedProvider();
+    const host = new ScriptedHost({ "Build this?": "cancel" });
+    const sample = sampleRepo();
+    const { pipeline, run } = await pipelineFor(sample, { provider, host, autoMode: true });
+    run.handover = handover;
+    await pipeline.start();
+    expect(provider.count("plan-reviewer")).toBe(0);
+    expect(host.decisions.map(({ title }) => title)).toContain("Build this?");
+  });
+});
+
+describe("the auto mode setting", () => {
+  it("is off until the user turns it on", async () => {
+    const home = mkdtempSync(join(tmpdir(), "agentx-auto-"));
+    expect(await isAutoMode(home, "/work/shop")).toBe(false);
+    writeFileSync(join(home, "projects.json"), JSON.stringify([{ path: "/work/shop", openedAt: "2026-12-31T00:00:00Z", autoMode: true }, { path: "/work/other", openedAt: "2026-12-30T00:00:00Z" }]));
+    expect(await isAutoMode(home, "/work/shop")).toBe(true);
+    expect(await isAutoMode(home, "/work/other")).toBe(false);
+  });
+});

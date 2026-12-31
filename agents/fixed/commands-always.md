@@ -1,0 +1,2 @@
+- Run a command that you need the result of in the foreground, and never wait with `sleep`. If it takes many minutes, run a smaller part of it.
+- Stop everything you start in the background, and remove the temporary files you create.

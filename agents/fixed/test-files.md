@@ -1,0 +1,3 @@
+- agentx runs each test file without the others. Give a command for each file that runs only this file, once, from the top of the repository, such as `cargo test --test export`, `go test ./export -run TestExport`, or `npx vitest run test/export.test.ts`.
+- When a criterion says that something stays as it is, its test passes without the change too. Say in `holdsNow` why.
+- When no automatic test can show a criterion, name it in `untested` and say why. Do not write a test that proves nothing.

@@ -1,0 +1,3 @@
+- Run tests, builds, and linters with your normal tool for commands, and do not cut their output yourself. If one of them prints a lot, you get the errors and the totals, and the last line says where all of it is. Look there or use `ctx_search`, instead of running the command again. If such a command was stopped before it ended, what it had printed is in the newest file in `OUTPUT_FOLDER`.
+- If another command can print a lot, such as one that shows a long log, run it with `ctx_execute`, and say in `intent` what you need from it.
+- If the exit code or the totals do not fit what you see, search for more before you say how it went.

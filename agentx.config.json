@@ -1,0 +1,38 @@
+{
+  "coverageTarget": 80,
+  "tokenMargin": 50,
+  "builders": 3,
+  "mergeMethod": "squash",
+  "backlog": "local",
+  "memory": true,
+  "docs": true,
+  "testFirst": true,
+  "sandbox": {
+    "enabled": false,
+    "allowedDomains": [],
+    "allowWrite": [],
+    "allowRead": []
+  },
+  "runWith": {
+    "default": "claude"
+  },
+  "models": {},
+  "checks": [
+    {
+      "name": "Types",
+      "command": "npm run typecheck"
+    }
+  ],
+  "autoMerge": {
+    "mode": "practice",
+    "sizes": [
+      "small"
+    ],
+    "maxChangedLines": 200,
+    "newDependencies": false,
+    "alwaysAsk": [
+      ".github/workflows/**"
+    ]
+  },
+  "testCommand": "npm test"
+}

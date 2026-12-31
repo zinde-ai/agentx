@@ -1,0 +1,70 @@
+{
+  "name": "agentx-factory",
+  "version": "0.1.0",
+  "description": "A software development factory that turns an idea into a merged change",
+  "author": "Ahmet Aşık",
+  "keywords": [
+    "agents",
+    "ai",
+    "claude",
+    "cli",
+    "codex",
+    "terminal"
+  ],
+  "homepage": "https://github.com/zinde-ai/agentx#readme",
+  "bugs": "https://github.com/zinde-ai/agentx/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zinde-ai/agentx.git"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "agentx": "dist/cli.js"
+  },
+  "files": [
+    "agents",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"fs.chmodSync('dist/cli.js', 0o755)\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "pictures": "vitest run --config vitest.pictures.config.ts",
+    "prepare": "npm run build",
+    "prepack": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "^0.0.84",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@xterm/headless": "^6.0.0",
+    "beautiful-mermaid": "^1.1.3",
+    "chalk": "^6.0.1",
+    "ink": "^8.0.0",
+    "marked": "^18.4.5",
+    "react": "^19.3.1",
+    "smol-toml": "^1.9.1",
+    "string-width": "^8.3.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-code": "^2.1.358",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "ink-testing-library": "^4.0.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "optionalDependencies": {
+    "@lydell/node-pty": "^1.1.0"
+  }
+}
