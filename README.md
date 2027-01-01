@@ -3,14 +3,14 @@
 **Your own software factory, in your terminal.** You describe what you want in a sentence. Agents plan it, build it, test it, and review it. You approve the plan and the merge, and you do not have to read the code.
 
 > [!WARNING]
-> **agentx runs commands on your computer, with your access.** The agents run some, and agentx runs your tests and checks, which start the code that the agents wrote. An AI checks most of the agents' commands first, and it can be wrong. You approve the plan (unless you turn on auto mode) and the merge, not every command. Use agentx only on projects that you trust, and read [what agents can reach](docs/GUIDE.md#what-agents-can-reach) before your first run. The [strict level](docs/GUIDE.md#how-commands-run) limits commands more.
+> **agentx runs commands on your computer, with your access.** The agents run some, and agentx runs your tests and checks, which start the code that the agents wrote. An AI checks most of the agents' commands first, and it can be wrong. You approve the plan and the merge (unless you turn on auto mode), not every command. Use agentx only on projects that you trust, and read [what agents can reach](docs/GUIDE.md#what-agents-can-reach) before your first run. The [strict level](docs/GUIDE.md#how-commands-run) limits commands more.
 
 agentx is a **beta**, and some parts are [experimental](#beta-and-experimental-parts).
 
 ![The home screen: one plan waits for you, one run is at work, and three are merged](docs/images/home.png)
 
 - **Runs on your machine**, with the Claude CLI or the Codex CLI, and the login you already have.
-- **Asks before it matters**: new dependencies and the merge are always up to you. So is the plan, unless you turn on [auto mode](docs/GUIDE.md#the-backlog).
+- **Asks before it matters**: new dependencies are always up to you. So are the plan and the merge, unless you turn on [auto mode](docs/GUIDE.md#the-backlog), which still asks about what is critical.
 - **Keeps your ideas where you say**: only on your computer, or in the repository for your team. agentx [asks once](docs/GUIDE.md#where-the-backlog-and-the-plans-are-kept) before it pushes the first one.
 - **Checks its own work** with tests, a review, and a security review when a change is risky.
 - **Is yours to change**: edit the agents, or add your own agents and checks.

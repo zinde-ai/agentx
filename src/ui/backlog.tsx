@@ -253,7 +253,7 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
           : autoMode && startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : autoMode
-              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan. You approve the merge. ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
+              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan, and a plain change merges by itself. ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
           : startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : `Your ideas start by themselves, one after the other. ${next ? "The next one starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`}
@@ -293,7 +293,7 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
         {isBeside && details}
       </Box>
       {turningOn === "auto" ? (
-        <Text color={look.you}>◆ Press m again for auto mode. agentx starts your ideas by itself, answers the plan's questions with its own recommendation, and approves each plan after a plan reviewer has read it. You still approve each merge. This uses tokens.</Text>
+        <Text color={look.you}>◆ Press m again for auto mode. agentx starts your ideas by itself, answers the plan's questions with its own recommendation, and approves each plan after a plan reviewer has read it, and merges a change when nothing in it needs you. You are asked about what is critical. This uses tokens.</Text>
       ) : turningOn ? (
         <Text color={look.you}>◆ Press s again, and agentx starts your ideas by itself, the oldest first. It plans up to {mostAutoStarted}, and you approve each plan. This uses tokens.</Text>
       ) : removing && removing === current?.key ? (

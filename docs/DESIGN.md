@@ -96,7 +96,7 @@ flowchart LR
 3. You approve the spec, together with the proposed run size and token estimate.
 4. A big idea is split into small tasks, and builders carry them out.
 5. The result passes through its gates. A failed gate sends it back to the agent that can fix it.
-6. agentx opens a pull request on GitHub, or a merge request on GitLab. You approve the final merge, agentx merges it, and the run ends.
+6. agentx opens a pull request on GitHub, or a merge request on GitLab. You approve the final merge (in auto mode, agentx does when nothing in the change needs you), agentx merges it, and the run ends.
 
 **Decided** on 28 December 2026: ideas are divided into small tasks that agents take over, and a backlog keeps them, connected to the idea they come from.
 
@@ -219,7 +219,8 @@ Everything waiting on you appears in one decision inbox. Everything else continu
 - It turns on starting ideas from the backlog, answers the spec agent's questions with the recommended option, and has the plan reviewer approve the plan.
 - The plan reviewer is a separate agent, so that the spec agent does not judge its own plan. It reads the plan, the commands, and the code. When it has concerns, the spec agent writes the plan again once with them. After that the user decides, with the concerns shown, because a loop between two agents costs tokens and may never end.
 - It never approves a plan that text from other people may have shaped: one for an idea that somebody else added to the shared backlog, or one for work that Claude or Codex handed over, which can hold the text of a ticket.
-- What stays with the user, because it is hard to undo or costs money: the merge, a new dependency or service, a step that still fails, and the token margin. Whether safeguards may later merge for the user is a separate setting, and auto mode does not change it.
+- What stays with the user, because it is hard to undo or costs money: a new dependency or service, a step that still fails, the token margin, and a merge that is not plain.
+- **The merge** (**decided** on 1 January 2027, when the user asked for auto merge and for critical questions to still go to them): auto mode merges by itself, because otherwise it would stop at every run. Plain means that code finds no reason to wait: the change is not from work that another tool handed over, does not edit how agentx works in the project, corrects no test, was not brought together with new commits, touches no file of `alwaysAsk`, has no requested changes on the pull request, and the merge did not fail before. Then the reason is shown next to the question. It is the same list of things for which a person would want to look, and only code decides it. The safeguards setting `practice` is separate, and auto mode does not change it.
 - The answers that agentx chooses are not saved as decisions of the user, so the memory of later runs does not take them for rules.
 - The setting cannot be changed by Claude through the connected tools, only by the user in the backlog, because it takes a safeguard away.
 
@@ -230,7 +231,7 @@ Everything waiting on you appears in one decision inbox. Everything else continu
 - The message holds the project, the title of the run as one short line, and a fixed status. It holds no question, plan, or error text, because agents and other people write those, and a session could take them for orders. The instructions tell Claude that the title is not one either.
 - A run that asks is only news when it still asks at the next look, five seconds later. In auto mode, a question is answered before that, so what reaches the user is what auto mode leaves to them.
 - Only a Claude Code session gets it, and only what happens after it has started. Codex and the chat of the Claude app do not take such messages.
-- Not decided: whether auto mode should also merge. It does not, so a run that is ready to merge is a message.
+- Auto mode merges a plain change by itself, so a run that is ready to merge is only a message when the merge is not plain.
 
 ## 6. Run size and cost
 

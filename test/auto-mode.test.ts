@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAutoMode } from "../src/projects.js";
-import { pipelineFor, sampleRepo, ScriptedHost, ScriptedProvider, spec } from "./helpers.js";
+import { pipelineFor, sampleFiles, sampleRepo, ScriptedHost, ScriptedProvider, spec } from "./helpers.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,6 +63,39 @@ describe("auto mode", () => {
     expect(provider.prompt("spec", 1)).toContain("A: Yes");
     // What agentx chose is not what the user decided.
     expect(run.learnings ?? []).toEqual([]);
+  });
+
+  it("merges by itself when nothing in the change needs the user", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => approves] });
+    const host = new ScriptedHost({ "Merge into main?": () => { throw new Error("The user was asked"); } });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(run.stage).toBe("merged");
+    expect(host.lines).toContain("Auto mode: merges, because nothing in it needs you");
+  });
+
+  it("asks for the merge, and says why, when the change touches a file that always waits for the user", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => approves] });
+    const host = new ScriptedHost({ "Merge into main?": "leave" });
+    const sample = sampleRepo({ ...sampleFiles, "agentx.config.json": JSON.stringify({ autoMerge: { alwaysAsk: ["math.js"] } }) });
+    const { pipeline, run } = await pipelineFor(sample, { provider, host, autoMode: true });
+    await pipeline.start();
+    const asked = host.decisions.find(({ title }) => title.startsWith("Merge into"));
+    expect(asked).toBeDefined();
+    expect(JSON.stringify(asked!.sections)).toContain("Auto mode leaves the merge to you");
+    expect(JSON.stringify(asked!.sections)).toContain("Changes to math.js always wait for you");
+    expect(run.error).toBeUndefined();
+  });
+
+  it("asks for the merge of work that a tool handed over", async () => {
+    const provider = new ScriptedProvider();
+    const host = new ScriptedHost({ "Build this?": "approve", "Merge into main?": "leave" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    run.handover = { by: "Claude", isTool: true, spec: "The text of a ticket" };
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(JSON.stringify(host.decisions.find(({ title }) => title.startsWith("Merge into"))!.sections)).toContain("handed this over");
   });
 
   it("leaves everything to the user when it is off", async () => {
