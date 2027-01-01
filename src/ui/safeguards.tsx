@@ -280,7 +280,7 @@ const mostMisses = 3;
 
 /** What agentx would have merged and the user did not is what matters most, so those can be opened. */
 function recordRows({ merged, waited, misses }: PracticeRecord, onOpen: (run: string) => void): Row[] {
-  const said = ({ all, agreed }: PracticeRecord["merged"]) => (all === 0 ? "none" : `${all}, and you merged ${agreed === all ? (all === 1 ? "it" : "all of them") : agreed === 0 ? "none of them" : `${agreed} of them`} as built`);
+  const said = ({ all, agreed }: PracticeRecord["merged"]) => (all === 0 ? "none" : `${all}, and you merged ${agreed === all ? (all === 1 ? "it" : "all of them") : agreed === 0 ? "none of them" : `${agreed} of them`} without a change`);
   return [
     { key: "record merged", label: "Would have merged", value: said(merged), isOn: merged.all > 0 && merged.agreed === merged.all },
     { key: "record waited", label: "Would have waited", value: said(waited) },

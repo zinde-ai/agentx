@@ -532,6 +532,23 @@ it("keeps the idea when it cannot start", async () => {
   expect(frame()).toContain("Add multiply to math");
 });
 
+it("does not ask a question that no AI can answer, and keeps the words in the box", async () => {
+  const { type, sees, frame, workspace } = await open({ problem: "Run claude update." });
+  await sees("✗ Claude CLI Run claude update.");
+  await type("How does add work?", enter);
+  await sees("Your words are still in the box");
+  expect(frame()).toContain("How does add work?");
+  expect(frame()).not.toContain("Not answered");
+  expect(workspace.current().runs).toEqual([]);
+});
+
+it("shows the whole text of an error, because its end says what to do", async () => {
+  const provider = new ScriptedProvider({ question: [() => { throw new Error(`The agent failed: ${"the tool could not start, ".repeat(6)}so run claude once`); }] });
+  const { type, sees } = await open({ provider });
+  await type("Why is this here?", enter);
+  await sees("so run claude once");
+});
+
 it("lays the plan out for reading, with the smaller sections folded", async () => {
   const plan = { ...spec, summary: "Adds `multiply()`, next to **add**.", outOfScope: ["Division"], assumptions: ["Plain numbers"] };
   const { type, click, sees, frame } = await open({ provider: new ScriptedProvider({ spec: [() => ({ spec: plan })] }) });
@@ -1487,7 +1504,7 @@ it("shows how practice mode did, and opens what it got wrong", async () => {
   const { type, click, sees, frame } = await open({ store }, sample);
   await type("\t", "s");
   await sees("How practice mode did so far");
-  expect(frame()).toMatch(/Would have merged +2, and you merged 1 of them as built/);
+  expect(frame()).toMatch(/Would have merged +2, and you merged 1 of them without a change/);
   expect(frame()).toMatch(/Would have waited +none/);
   await click("it would have merged this, but you asked for a change");
   await sees("✓ Merged");
