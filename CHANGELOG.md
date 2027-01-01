@@ -2,11 +2,12 @@
 
 What changed in each version of agentx. The newest is on top.
 
-## Unreleased
+## 0.3.0
 
 - In auto mode, key `c` in the backlog lets auto mode also act on work that Claude or Codex hand over. Claude says in `source` whether it is your own idea, which is approved like a typed one, or from a ticket, for which you approve the plan once. A plain change then merges by itself. It is off until you press it.
 - The plan says why auto mode left it to you, when work was handed over.
 - Turning auto mode on for one project no longer turns it off for the others.
+- The name or number that a task starts with, such as `T298`, `SHOP-42`, or `#12`, stays at the start of its title and of the plan and pull request title.
 
 ## 0.2.0
 
