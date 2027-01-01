@@ -47,7 +47,7 @@ export function DecisionPrompt({ decision, width: fullWidth, height, onTyping, s
   // On a small screen the plan needs the empty line more.
   const sizeGap = height >= 26 ? 1 : 0;
   const sizeRows = does.length > 0 ? 1 + does.length + sizeGap : 0;
-  const optionRoom = height - title.length - warning.length - sizeRows - (plan ? 1 : 2) - (typing ? 3 : 0) - (confirming === undefined ? 0 : 1);
+  const optionRoom = height - title.length - (decision.verdict ? 1 : 0) - warning.length - sizeRows - (plan ? 1 : 2) - (typing ? 3 : 0) - (confirming === undefined ? 0 : 1);
   const rows = optionRows(options, { selected, width, height: optionRoom - (body.length > 0 ? Math.min(body.length, 3) : 0) });
   const rowWidth = Math.min(width, Math.max(optionWidth, ...rows.flat().map(({ text }) => text.length)));
   const room = Math.max(3, optionRoom - rows.flat().length);
@@ -107,6 +107,11 @@ export function DecisionPrompt({ decision, width: fullWidth, height, onTyping, s
         {title.map((line, index) => (
           <LineText key={index} line={line} />
         ))}
+        {decision.verdict && (
+          <Text color={look.good} wrap="truncate-end">
+            {decision.verdict}
+          </Text>
+        )}
         {/* Kept out of the page, where it could be scrolled out of sight. */}
         {warning.map((line, index) => (
           <LineText key={index} line={line} />

@@ -87,6 +87,8 @@ const insideLimit = 5 * 60_000;
 /** Something the user has to decide before the run can go on. */
 export interface Decision {
   title: string;
+  /** One line of good news, shown right under the title where it cannot be scrolled out of sight. */
+  verdict?: string;
   /** Lines of context. A line that starts with "# " is a heading. */
   body?: string;
   /** What to read before choosing, in separate blocks. */
@@ -3365,6 +3367,8 @@ export class Pipeline {
       await this.save();
     }
     const remarks = reviewReports(run).flatMap(({ findings }) => findings.filter(({ severity }) => severity === "minor").map(({ location, problem }) => `${location}: ${problem}`));
+    const checks = gatesOf(run).filter(({ id, isUnsure }) => id !== hostGate || !isUnsure);
+    const passed = checks.filter(({ status }) => status === "passed").length;
     const sections: Section[] = [
       ...(problem ? [{ title: "What went wrong", output: problem, tone: "bad" as const }] : []),
       { title: "What was built", text: `${builtText(run)}\n\n${where}` },
@@ -3375,13 +3379,15 @@ export class Pipeline {
       ...(run.combined ?? []).map(({ files, summary }) => ({ title: `Brought together with new commits on ${run.baseBranch}`, text: `${files.join(", ")}: ${summary}` })),
       ...this.hostSections(),
       ...(remarks.length > 0 ? [{ title: "Small remarks, not fixed", items: remarks }] : []),
-      { title: "All checks passed", items: gatesOf(run).filter(({ id, isUnsure }) => id !== hostGate || !isUnsure).map(({ label, evidence }) => `${label}: ${evidence}`), tone: "good" },
+      { title: passed === checks.length ? "All checks passed" : `${passed} of ${checks.length} checks passed`, items: checks.map(({ label, evidence }) => `${label}: ${evidence}`), tone: "good" },
       ...(verdict ? [practiceSection(verdict)] : []),
     ];
     // The user has said something in the meantime, so there is more to do first.
     if (run.messages?.length || nextTask(run.tasks)) return "merge";
     const answer = await this.askUnlessNews(sha, {
       title: problem ? "The merge did not go through. Try again?" : `Merge into ${run.baseBranch}?`,
+      // Under the title, because on a small window the list of checks is below what can be seen.
+      ...(!problem && checks.length > 0 && passed === checks.length ? { verdict: `✓ ${checks.length === 1 ? "The check" : `All ${checks.length} checks`} passed` } : {}),
       sections,
       options: [
         { id: "merge", label: problem ? "Try again" : "Merge" },

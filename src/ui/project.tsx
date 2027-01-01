@@ -11,6 +11,7 @@ import { recordOf } from "../practice.js";
 import type { QuestionView } from "../question.js";
 import { differencesOf, saveRules, type Difference } from "../rules.js";
 import { savedIn } from "../setup.js";
+import { clis } from "../models/clis.js";
 import { UserError } from "../types.js";
 import { isGoingOn, type RunView } from "../workspace.js";
 import { AgentsScreen } from "./agents.js";
@@ -143,6 +144,17 @@ export function ProjectScreen({ project, rows, others, openEditor, openShell, op
   };
   /** Has the coordinator find out what the user means, on its own or after something said earlier. */
   const say = async (text: string, after?: string) => {
+    // Without a signed-in AI tool nobody can answer, and the words would end up as a question that failed. They stay in the box instead.
+    const labels = Object.values(clis).map(({ label }) => label);
+    if (view.checks?.some((check) => isInTheWay(check) && labels.includes(check.name))) {
+      setNotice({ tone: "busy", text: "Checking your setup" });
+      const failed = (await workspace.check()).filter((check) => isInTheWay(check) && labels.includes(check.name));
+      if (failed.length > 0) {
+        setDraft(text);
+        return fail(new UserError(`${failed.map(({ name, detail }) => `${name}: ${detail}`).join("\n")}\nYour words are still in the box. Press enter once this is fixed.`));
+      }
+      setNotice(undefined);
+    }
     setDraft(undefined);
     const id = questions.ask(text, after);
     setAnswerId(id);

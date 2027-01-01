@@ -126,7 +126,7 @@ cd ~/code/shop
 agentx
 ```
 
-Type what you want in a sentence, and press `enter`. Say what you want to have, not how to build it.
+Type what you want in a sentence, and press `enter`. Say what you want to have, not how to build it. If the Claude or Codex CLI is not signed in, agentx says so and keeps your words in the box. Fix it, then press `enter` again.
 
 A run starts from your local branch, including commits you have not pushed. Uncommitted changes are left out, so commit what the run should know about.
 
@@ -164,6 +164,7 @@ You can also close agentx. Its runs [go on in the background](#close-agentx-whil
 
 ![The question whether to merge, with what was built and the checks that passed](images/merge.png)
 
+- **Under the question**, a green line says how many checks passed, so you see it even in a small window where the list of checks is further down. Scroll with `j` and `k` to read them.
 - **Right below what was built**, you see what the change does now: agentx has started the finished change, and shows what it printed, or a picture that you can click. [More about it](#see-the-result-before-you-merge)
 - **Small remarks, not fixed** are what the reviewers noticed and did not find important enough to stop the merge. Read them, and choose **Ask for a change** if one matters to you.
 - **Merge** puts the change into your branch: through the pull request, or on your machine if the project has no `origin`. After a pull request, run `git pull` to get the change on your machine.

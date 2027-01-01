@@ -142,7 +142,7 @@ function overview(project: string, lines: SetupLine[], checks: Check[]): Decisio
   const failed = checks.filter(isInTheWay);
   return {
     title: `Set up agentx for ${project}?`,
-    body: "This is what agentx found. Choose a line to change it.\n\nYou approve every plan and every merge.",
+    body: "This is what agentx found. Save it, or choose a line to change it.\n\nYou approve every plan and every merge.",
     sections: failed.length > 0 ? [{ title: "Needed before the first run", items: failed.map(({ name, detail }) => `**${name}**: ${detail}`), tone: "bad" as const }] : [],
     options: [
       { id: "save", label: "Save this" },
