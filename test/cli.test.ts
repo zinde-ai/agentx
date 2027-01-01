@@ -107,6 +107,46 @@ describe("agentx --version", () => {
   });
 });
 
+describe("agentx with words that it does not know", () => {
+  const repo = newFolder();
+  git(repo, "init", "--quiet");
+  const fails = (args: string[], says: string) => {
+    const { result, written } = agentx(repo, args);
+    expect(result).toMatchObject({ status: 1, stdout: "", stderr: expect.stringContaining(says) });
+    // A sentence for the user, without the stack of an error.
+    expect(result.stderr).not.toMatch(/TypeError|\n\s+at /);
+    // Nothing was started. Its own folder is made for any command.
+    expect(written.filter((name) => name !== ".agentx")).toEqual([]);
+  };
+
+  it("names an option that does not exist, instead of showing an error", () => {
+    fails(["--bogus"], "agentx has no option --bogus. See agentx --help.");
+    fails(["runs", "--bogus"], "agentx has no option --bogus");
+    fails(["Add a CSV export", "-x"], "agentx has no option -x");
+  });
+
+  it("says that --base needs a branch", () => {
+    fails(["--base"], "--base needs a value, such as: agentx --base main");
+    fails(["Add a CSV export", "--base"], "--base needs a value");
+  });
+
+  it.each(["doctor", "stop", "phone", "setup", "connect", "agents", "resume"])("does not take a typo after %s as an idea", (command) => {
+    fails([command, "one", "two"], `"agentx ${command}" does not take "one two". To give agentx an idea that starts with "${command}", put it in quotes: agentx "${command} one two"`);
+  });
+
+  it("names the tools when connecting one that it does not know", () => {
+    fails(["connect", "cursor"], 'agentx cannot connect "cursor". Name the tool to connect: agentx connect claude, or agentx connect codex.');
+  });
+
+  it("still takes an idea in quotes that starts with a command", () => {
+    // A quoted idea is one word for the terminal. Without a terminal, agentx cannot open, but it does not refuse the words.
+    for (const idea of ["stop the server from crashing", "connect the shop to Stripe"]) {
+      const { result } = agentx(repo, [idea]);
+      expect(result.stderr).toContain("agentx needs an interactive terminal");
+    }
+  });
+});
+
 it("draws with React's fast build, and keeps that from the commands it starts", () => {
   const code = `
     process.argv = [process.argv[0], "agentx", "--version"];
