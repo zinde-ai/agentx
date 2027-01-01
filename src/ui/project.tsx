@@ -162,9 +162,9 @@ export function ProjectScreen({ project, rows, others, openEditor, openShell, op
         const { id: run, told } = await passOn(workspace, place, pass);
         await questions.markSent(id, told);
         tell(told);
-        if (place.as === "later" || place.as === "task") {
+        if (place.as === "later" || place.as === "list" || place.as === "split" || place.as === "task") {
           setAnswerId(undefined);
-          if (place.as === "later") void askWhere();
+          if (place.as !== "task") void askWhere();
           return setBacklog({ at: run });
         }
       }

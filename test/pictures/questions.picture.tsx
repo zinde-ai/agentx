@@ -75,6 +75,20 @@ it("a big wish that is split into a group of ideas", async () => {
   await shoot("split.png", answerScreen(item, 30, ((place: Place) => describePlace(place, undefined, true)) as never), { columns: 110, rows: 30, sees: "Where should this go?" });
 });
 
+it("a plan that the user pasted, kept as ideas", async () => {
+  const parts = [
+    { title: "Add a coupon field to the checkout", idea: "", after: [] },
+    { title: "Show the coupon on the receipt", idea: "", after: [0] },
+    { title: "Add an admin page for coupons", idea: "", after: [] },
+  ];
+  const item = asked("c3", "add these to the backlog: 1. a coupon field in the checkout 2. the coupon on the receipt 3. an admin page for coupons", { answer: `You want these three items in the backlog.\n\nThe ideas for the backlog of shop, in the order in which they can start:\n\n${partsText(parts)}` }, 9_000, 0.01);
+  item.question.turns[0]!.reply!.pass = {
+    text: "1. A coupon field in the checkout 2. The coupon on the receipt 3. An admin page for coupons",
+    to: [{ as: "list", path: "/code/shop", project: "shop", why: "You gave a list, so it is kept as it is", parts, groupTitle: "Coupons" }],
+  } as never;
+  await shoot("list.png", answerScreen(item, 26, ((place: Place) => describePlace(place, undefined, true)) as never), { columns: 110, rows: 26, sees: "Pass this on?" });
+});
+
 it("an answer with a diagram below it", async () => {
   const answer = `You sign in with an **email address** and a password. The login lives in [the login guide](docs/login.md), and *nothing* is stored in plain text.
 
