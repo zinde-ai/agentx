@@ -107,6 +107,33 @@ describe("agentx --version", () => {
   });
 });
 
+describe("agentx update", () => {
+  it("chooses how updates go, and keeps that in the home folder", () => {
+    const home = newFolder();
+    const agentxHome = join(home, ".agentx");
+    const { result } = agentx(root, ["update", "auto"], undefined, agentxHome);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Updates are auto:");
+    expect(JSON.parse(readFileSync(join(agentxHome, "update.json"), "utf8"))).toEqual({ mode: "auto" });
+  });
+
+  it("refuses a way that it does not know", () => {
+    const { result } = agentx(root, ["update", "sometimes"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Choose one of: ask, auto, off");
+  });
+
+  it("leaves a copy of the source code to git", () => {
+    const { result } = agentx(root, ["update"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("git pull && npm install");
+  });
+
+  it("is in the help", () => {
+    expect(agentx(root, ["--help"]).result.stdout).toContain("agentx update [mode]");
+  });
+});
+
 describe("agentx with words that it does not know", () => {
   const repo = newFolder();
   git(repo, "init", "--quiet");

@@ -15,6 +15,7 @@ What changed in each version of agentx. The newest is on top.
 - A wrong option or a mistyped command gives a clear sentence, and no longer starts a run by mistake.
 - A question or an idea is not sent while the Claude or Codex CLI is not signed in. Your words stay in the box.
 - Errors on the answer screen are shown in full, and the merge question shows at the top how many checks passed.
+- agentx asks you when you close it, and a newer version is on npm, whether to install it. `agentx update` installs it at any time. `agentx update auto` installs without asking, and `agentx update off` turns the check off.
 
 ## 0.1.0
 

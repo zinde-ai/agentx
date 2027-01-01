@@ -27,6 +27,7 @@ import { cliNames } from "./models/provider.js";
 import { handoverServer } from "./mcp.js";
 import { outcomesDetails, outcomesLine, outcomesOf } from "./outcomes.js";
 import { Pipeline } from "./pipeline.js";
+import { afterClosing, Updates, updateModes, type UpdateMode } from "./update.js";
 import { findProject, projectAt, startProject } from "./project.js";
 import { isAutoMode, Projects } from "./projects.js";
 import { Questions } from "./question.js";
@@ -61,6 +62,7 @@ Usage, inside a git repository, or in an empty folder to start a new project:
   agentx stop            Pause the runs that go on in the background while agentx is closed
   agentx connect <tool>  Let claude or codex hand work to agentx, and manage it from there
   agentx phone           Use agentx from the Claude app on your phone, while this command runs
+  agentx update [mode]   Install the newest version, or choose: ask (the default), auto, or off
   agentx doctor          Check that everything agentx needs is in place
 
 Options:
@@ -86,7 +88,7 @@ function readArguments() {
 }
 
 /** Commands that are one word. With more words after them, agentx cannot tell a typo from an idea. */
-const commandWords = ["doctor", "stop", "mcp", "phone", "connect", "setup", "agents", "resume"];
+const commandWords = ["doctor", "stop", "mcp", "phone", "connect", "setup", "agents", "resume", "update"];
 
 async function main() {
   const { values, positionals } = readArguments();
@@ -103,6 +105,7 @@ async function main() {
   if (command === "runs") return showRuns(await runsHere(), store, rest.join(" "));
   if (command === "doctor" && rest.length === 0) return doctor();
 
+  if (command === "update" && rest.length <= 1) return update(store, rest[0]);
   if (command === "stop" && rest.length === 0) return stop(store);
   // Started by agentx itself when the user closes it.
   if (command === "background" && rest.length === 0) return background(store);
@@ -227,6 +230,38 @@ async function background(store: RunStore) {
   process.exit();
 }
 
+const updatesOf = (store: RunStore) => new Updates({ home: agentxHome(), name: ownPackage().name, current: ownVersion(), store });
+
+/** Whether this copy came from npm. One from the source code is updated with git, and is not looked after here. */
+const isFromNpm = () => !existsSync(join(ownFolder, "src"));
+
+const modeText: Record<UpdateMode, string> = {
+  ask: "agentx asks when you close it, once for each newer version, whether to install it",
+  auto: "agentx installs a newer version by itself when you close it, without asking, and only while no run is at work",
+  off: "agentx does not look for a newer version",
+};
+
+async function update(store: RunStore, word?: string) {
+  const updates = updatesOf(store);
+  if (word !== undefined) {
+    const mode = updateModes.find((one) => one === word);
+    if (!mode) throw new UserError(`"${word}" is not a way to update. Choose one of: ${updateModes.join(", ")}. To install the newest version now, run: agentx update`);
+    await updates.setMode(mode);
+    return console.log(`Updates are ${mode}: ${modeText[mode]}.`);
+  }
+  if (!isFromNpm()) return console.log(`This copy of agentx is the source code. To update it, run: ${updateCommand()}`);
+  const newer = await updates.newer(true).catch((error: Error) => {
+    throw new UserError(`agentx could not ask npm for the newest version: ${harmless(error.message)}`);
+  });
+  if (!newer) return console.log(`agentx ${ownVersion()} is the newest version.`);
+  // Files that change under a run that is at work could break it.
+  if (await updates.isBusy()) throw new UserError(`agentx ${newer} is out, and this is ${ownVersion()}. A run is at work, so nothing was changed. Close the windows and pause it with "agentx stop", then run agentx update again.`);
+  console.log(`Updating agentx from ${ownVersion()} to ${newer}...`);
+  const result = await updates.install(newer);
+  if (!result.ok) throw new UserError(`The update failed, so you keep ${ownVersion()}:\n${harmless(result.reason)}\nnpm may need another place to install to. To update by hand, run: ${updateCommand()}`);
+  console.log(`agentx ${newer} is installed. It is used the next time you open agentx. ${modeText[await updates.mode()]}.`);
+}
+
 async function stop(store: RunStore) {
   const goingOn = async () => (await Promise.all((await store.all()).map(async (run) => ((await store.isOpen(run.id)) ? [run] : [])))).flat();
   const before = await goingOn();
@@ -264,6 +299,9 @@ async function openApp(folder: string | undefined, store: RunStore, opening: Ope
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new UserError("agentx needs an interactive terminal. See agentx --help.");
   if (base && !folder) throw new UserError("--base only works inside a project.");
   const openedAt = new Date().toISOString();
+  // Asked while the user works, and told to them when they are done. Not a reason to fail.
+  const updates = updatesOf(store);
+  const newer = isFromNpm() ? updates.newer().catch(() => undefined) : Promise.resolve(undefined);
   // The option is about the project that agentx was started in.
   const projects = newProjects(folder === undefined ? process.cwd() : dirname(folder), store, (repoRoot) => (repoRoot === folder ? base : undefined), folder === undefined ? process.cwd() : undefined);
   const start = folder === undefined ? undefined : await projects.open(folder);
@@ -355,6 +393,7 @@ async function openApp(folder: string | undefined, store: RunStore, opening: Ope
   if (goesOn) console.log("\nagentx goes on in the background. Open it to see how far it is, or pause everything with: agentx stop");
   const paused = touched.find((run) => !isFinished(run) && !run.isLater && !run.goesOn && !run.isQueued);
   if (paused) console.log(`\nContinue with: agentx resume ${paused.id}`);
+  await afterClosing(updates, newer, ownVersion(), { goesOn });
 }
 
 function connectProject(repoRoot: string, store: RunStore, base?: string) {
