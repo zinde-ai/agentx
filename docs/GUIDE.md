@@ -1193,7 +1193,7 @@ npm test
 npm run build
 ```
 
-GitHub checks a pull request once, when it is opened or stops being a draft, to save Actions minutes. It does not check a change to documents only. Run the checks yourself before each push, or start the CI workflow by hand on GitHub.
+GitHub checks every push to a pull request that is not a draft. It does not check a change to documents only. Run the checks yourself before each push too, because a run takes a few minutes. You can also start the CI workflow by hand on GitHub.
 
 ### Retake the pictures
 

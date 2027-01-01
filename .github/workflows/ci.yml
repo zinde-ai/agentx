@@ -1,15 +1,20 @@
 name: CI
 
-# GitHub Actions minutes are limited, so this runs once per pull request and not on every push.
-# Run `npm run typecheck && npm test` locally before pushing. To check again on GitHub, start it by hand.
+# Runs on every push to a pull request that is not a draft, so a later push is never left unchecked.
+# Run `npm run typecheck && npm test` locally before pushing too. To check again on GitHub, start it by hand.
 on:
   workflow_dispatch:
   pull_request:
-    types: [opened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ["**/*.md", "docs/**", LICENSE]
 
 permissions:
   contents: read
+
+# A newer push makes the run of the one before it pointless.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

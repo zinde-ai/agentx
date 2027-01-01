@@ -9,7 +9,7 @@ npm run typecheck
 npm test
 ```
 
-GitHub checks a pull request only once, when it opens or stops being a draft, so run both yourself first. Two tests in `test/claude.test.ts` fail on a machine without bubblewrap. That is the machine, not the change.
+GitHub checks every push to a pull request that is not a draft, but it takes a few minutes, so run both yourself first. Two tests in `test/claude.test.ts` fail on a machine without bubblewrap. That is the machine, not the change.
 
 ## When a build touches the UI
 
