@@ -2,6 +2,20 @@
 
 What changed in each version of agentx. The newest is on top.
 
+## 0.2.0
+
+- Auto mode merges a plain change by itself. When something in the change needs you, agentx still asks and says why.
+- Claude Code can be told when a run waits for you, has ended, or was stopped by a problem.
+- A list that you paste can go into the backlog as it is, without planning or building it.
+- "Always allow" covers only plain installs of what the project names. It no longer covers publishing, signing in, changing settings, or installing something by name or address.
+- agentx looks for secrets in the added lines before it pushes, also in runs that skip the reviews. It hides more variables with passwords from commands.
+- Auto mode leaves the plan to you when the setup command does more than a plain install. An idea from the shared backlog always counts as text from others.
+- Scripts, links, and files that can be run no longer count as documentation, so they get the full checks.
+- The plan shows when the settings of the project open the sandbox.
+- A wrong option or a mistyped command gives a clear sentence, and no longer starts a run by mistake.
+- A question or an idea is not sent while the Claude or Codex CLI is not signed in. Your words stay in the box.
+- Errors on the answer screen are shown in full, and the merge question shows at the top how many checks passed.
+
 ## 0.1.0
 
 The first version on npm. Install it with `npm install -g agentx-factory`, then run `agentx doctor` and `agentx`.
