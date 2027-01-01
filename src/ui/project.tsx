@@ -70,6 +70,8 @@ interface ProjectScreenProps {
   onStartIdeas(isOn: boolean): void;
   /** Called when the user turns auto mode on or off. */
   onAutoMode(isOn: boolean): void;
+  /** Called when the user lets auto mode act on work that Claude or Codex handed over, or takes that back. */
+  onTrustsHandover(isOn: boolean): void;
   /** Called with the hints that the user does not want to see again. */
   onHideHints(hints: string[]): void;
   /** Goes to the list of all projects. The runs here go on. */
@@ -78,7 +80,7 @@ interface ProjectScreenProps {
 }
 
 /** Everything about one project. */
-export function ProjectScreen({ project, rows, others, openEditor, openShell, openInBrowser, display, opening, message, onSawSetup, onStartIdeas, onAutoMode, onHideHints, onProjects, onQuit }: ProjectScreenProps) {
+export function ProjectScreen({ project, rows, others, openEditor, openShell, openInBrowser, display, opening, message, onSawSetup, onStartIdeas, onAutoMode, onTrustsHandover, onHideHints, onProjects, onQuit }: ProjectScreenProps) {
   const { path: repoRoot, name, isNew, workspace, questions } = project;
   const view = useSyncExternalStore(workspace.subscribe, workspace.current);
   const asked = useSyncExternalStore(questions.subscribe, questions.current);
@@ -105,6 +107,8 @@ export function ProjectScreen({ project, rows, others, openEditor, openShell, op
   useEffect(() => setStartsIdeas(project.startsIdeas), [project.startsIdeas]);
   const [autoMode, setAutoMode] = useState(project.autoMode);
   useEffect(() => setAutoMode(project.autoMode), [project.autoMode]);
+  const [trustsHandover, setTrustsHandover] = useState(project.trustsHandover);
+  useEffect(() => setTrustsHandover(project.trustsHandover), [project.trustsHandover]);
   const [hidden, setHidden] = useState(project.hiddenHints);
   /** The hint that the user looks at. */
   const [hinted, setHinted] = useState<{ hint: Hint; differences: Difference[] }>();
@@ -430,6 +434,7 @@ export function ProjectScreen({ project, rows, others, openEditor, openShell, op
           onReword={(id, idea) => void workspace.reword(id, idea).then(() => tell("Changed."), fail)}
           startsIdeas={startsIdeas}
           autoMode={autoMode}
+          trustsHandover={trustsHandover}
           startProblem={view.startProblem}
           onStartIdeas={(isOn) => {
             setStartsIdeas(isOn);
@@ -438,7 +443,12 @@ export function ProjectScreen({ project, rows, others, openEditor, openShell, op
           onAutoMode={(isOn) => {
             setAutoMode(isOn);
             setStartsIdeas(isOn || startsIdeas);
+            if (!isOn) setTrustsHandover(false);
             onAutoMode(isOn);
+          }}
+          onTrustsHandover={(isOn) => {
+            setTrustsHandover(isOn);
+            onTrustsHandover(isOn);
           }}
           onWhere={() => setAsksWhere(true)}
           onDelete={({ run }) => setDeleting({ id: run.id })}

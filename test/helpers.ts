@@ -327,7 +327,7 @@ type Sample = Omit<ReturnType<typeof sampleRepo>, "origin"> & { origin?: string 
 /** Without an origin the project is only on this machine, so there is no forge. */
 export async function pipelineFor(
   sample: Sample,
-  options: { provider?: AiTools; host?: Host; forge?: Forge; run?: Run; config?: unknown; agentFiles?: Record<string, string>; signal?: AbortSignal; autoMode?: boolean } = {},
+  options: { provider?: AiTools; host?: Host; forge?: Forge; run?: Run; config?: unknown; agentFiles?: Record<string, string>; signal?: AbortSignal; autoMode?: boolean; trustsHandover?: boolean } = {},
 ) {
   const { repo, home, origin } = sample;
   // Most tests are about something else, and count how often each agent works. first-tests.test.ts turns this on.
@@ -339,7 +339,7 @@ export async function pipelineFor(
   const host = options.host ?? new ScriptedHost();
   const forge = options.forge ?? (origin ? new FakeForge(origin) : undefined);
   const signal = options.signal ?? new AbortController().signal;
-  const pipeline = new Pipeline(run, { config, store, commands, provider, host, forge, signal, ...(options.autoMode !== undefined && { autoMode: async () => options.autoMode! }) });
+  const pipeline = new Pipeline(run, { config, store, commands, provider, host, forge, signal, ...(options.autoMode !== undefined && { autoMode: async () => options.autoMode! }), ...(options.trustsHandover !== undefined && { trustsHandover: async () => options.trustsHandover! }) });
   return { pipeline, run, store, commands };
 }
 

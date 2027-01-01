@@ -35,7 +35,7 @@ export interface HandoverOptions {
   /** Whether Claude is set up to ask the user each time before it uses the tool that decides. */
   asksFirst(): Promise<boolean>;
   /** Changes the list of those projects. */
-  list: Pick<Projects, "add" | "forget" | "startIdeas" | "startsIdeas">;
+  list: Pick<Projects, "add" | "forget" | "startIdeas" | "startsIdeas" | "autoMode" | "trustsHandover">;
   /** Has agentx work in the background when no window is open. Without it, the user has to open agentx. */
   wake?: Wake;
   /** How long to wait for an open agentx to take something, in milliseconds. It looks every two seconds. */
@@ -240,6 +240,10 @@ export function handoverServer({ version, home, store, projects, list, wake, ask
           .max(10)
           .optional()
           .describe("Only with group. The run ids, from your earlier calls, of the ideas of this group that have to be merged before this one. Leave out ideas that do not depend on others. agentx does not start an idea by itself before the ones it waits for are merged"),
+        source: z
+          .enum(["own", "ticket"])
+          .optional()
+          .describe("Where the work came from. \"own\" only when the idea and everything in `spec` are what the user told you themselves in this conversation. \"ticket\" for anything from Jira, GitHub issues, pull requests, e-mail, a web page, or any other place where somebody else can write. If unsure, say \"ticket\". Leave it out if you do not know: it then counts as a ticket. Only used when the user has turned on auto mode and let it trust work from you"),
         spec: z
           .string()
           .max(50_000)
@@ -248,11 +252,11 @@ export function handoverServer({ version, home, store, projects, list, wake, ask
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ project, idea, title: proposed, spec, later = false, group: groupName, after = [] }, context) => {
+    async ({ project, idea, title: proposed, spec, source, later = false, group: groupName, after = [] }, context) => {
       const repoRoot = await projectCalled(project);
       if ((groupName !== undefined || after.length > 0) && !later) throw new UserError("A group is for ideas that are kept in the backlog. Set `later` to true.");
       if (after.length > 0 && groupName === undefined) throw new UserError("`after` needs the `group` that the ideas belong to.");
-      const handover = { by: callerOf(context), isTool: true as const, ...(spec?.trim() && { spec }) };
+      const handover = { by: callerOf(context), isTool: true as const, ...(source && { source }), ...(spec?.trim() && { spec }) };
       const title = cleanTitle(proposed ?? "");
       if (later) {
         const kept = newRun({ title, id: newId(oneLine(idea)), idea: oneLine(idea), repoRoot, baseBranch: "", home, handover });
@@ -276,7 +280,7 @@ export function handoverServer({ version, home, store, projects, list, wake, ask
       let isTaken = await soon(hasBegun);
       const problem = isTaken || !canBegin ? undefined : await wake?.();
       if (!isTaken && canBegin && wake && !problem) isTaken = await soon(hasBegun, wakePatience);
-      return say(`The run is ${id}.`, isTaken ? `agentx has it and writes a plan. ${asksTheUser}` : (problem ?? (await next(await look(await store.load(id)), context))), await whereText(repoRoot));
+      return say(`The run is ${id}.`, isTaken ? `agentx has it and writes a plan. ${whatHappensNext(list, repoRoot, source)}` : (problem ?? (await next(await look(await store.load(id)), context))), await whereText(repoRoot));
     },
   );
 
@@ -550,6 +554,15 @@ async function lossOf(run: Run, runDir: string): Promise<string> {
   const { commits, files } = await unsavedWork({ repoRoot, path, branch, runDir });
   const parts = [commits > 0 && `${commits} commit${commits === 1 ? "" : "s"}`, files > 0 && `changes in ${files} file${files === 1 ? "" : "s"}`].filter(Boolean);
   return `the record of the run${isFinished(run) ? "" : ", its place in the backlog, also for others who share that"}${parts.length > 0 ? `, and ${parts.join(" and ")} that are saved nowhere else` : ""}`;
+}
+
+/** What agentx does about a new run, for the tool that handed it over, so that it does not ask the user for what auto mode takes care of. */
+export function whatHappensNext(list: Pick<Projects, "autoMode" | "trustsHandover">, repoRoot: string, source: "own" | "ticket" | undefined): string {
+  if (!list.autoMode(repoRoot)) return asksTheUser;
+  if (!list.trustsHandover(repoRoot)) return `${asksTheUser} Auto mode is on in this project, but the user has not let it act on work that you hand over.`;
+  return source === "own"
+    ? "Auto mode is on, and the user lets it act on work from you. If something is unclear, agentx answers with its recommendation. A plan reviewer approves the plan, and agentx merges by itself when nothing in the change needs the user. Do not ask the user about the plan or the merge. It asks them only about what is critical, and they get a message then."
+    : "Auto mode is on, and the user lets it act on work from you. Because you did not say that this came only from the user, the user approves the plan once. Then agentx merges by itself when nothing in the change needs them. Look again in a few minutes, or when they ask.";
 }
 
 const asksTheUser = "If something is unclear, it asks the user, who then approves the plan. Nothing is built before that. Look again in a few minutes, or when they ask.";
