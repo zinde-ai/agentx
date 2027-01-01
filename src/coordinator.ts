@@ -4,9 +4,10 @@ import { readAgentFile } from "./agent-file.js";
 import { modelFor } from "./models/names.js";
 import type { AgentTask, CliName } from "./models/provider.js";
 import { ongoingEverywhere, ongoingIn } from "./ongoing.js";
-import type { Part } from "./groups.js";
+import { mostListed, type Part } from "./groups.js";
 import { mostProjects } from "./across.js";
 import { labelsOf, type Projects, type ProjectView } from "./projects.js";
+import { partsFrom } from "./split.js";
 import type { RunStore } from "./store.js";
 import { cleanTitle, titleRules } from "./titles.js";
 import { isFinished, titleOf } from "./types.js";
@@ -14,9 +15,9 @@ import { statusOf } from "./ui/format.js";
 import type { RunView, Workspace } from "./workspace.js";
 
 /** Ways in which a message can become work. */
-const ways = ["build", "later", "split", "change", "task", "reply", "open"] as const;
+const ways = ["build", "later", "list", "split", "change", "task", "reply", "open"] as const;
 /** The ones that make something new, so they need no run. */
-const isNew = (as: Place["as"]) => as === "build" || as === "later" || as === "split";
+const isNew = (as: Place["as"]) => as === "build" || as === "later" || as === "list" || as === "split";
 
 const mostPlaces = 4;
 
@@ -26,6 +27,15 @@ export const coordinatorSchema = z.object({
   project: z.string().nullable().describe("For look and rule: the name of the project. Otherwise null."),
   text: z.string().describe("For pass and rule: what the user wants, in their own words. Otherwise empty."),
   title: z.string().describe("For pass: a short title for it, in at most 7 words. Otherwise empty."),
+  items: z
+    .array(
+      z.object({
+        title: z.string().describe("What will be different, starting with a verb, in at most 7 words"),
+        idea: z.string().describe("The item in the words of the user, complete, for an agent that sees nothing else"),
+        after: z.array(z.number()).describe("The numbers, counted from 1, of the items before this one that the user says have to be merged first. Usually empty."),
+      }),
+    )
+    .describe("For list: the items that the user wrote, one for each, in their order. Otherwise empty."),
   to: z
     .array(
       z.object({
@@ -47,9 +57,9 @@ export interface Place {
   project: string;
   run?: { id: string; title: string };
   why: string;
-  /** For split: the ideas that it becomes, once an agent has read the project. */
+  /** For list and split: the ideas that it becomes. For split, once an agent has read the project. */
   parts?: Part[];
-  /** For split: what the whole intent is called. */
+  /** For list and split: what the whole intent is called. */
   groupTitle?: string;
   /** For build and later: the other projects that the same work changes. */
   also?: { path: string; project: string }[];
@@ -107,12 +117,15 @@ export function projectCalled(name: string | null, projects: ProjectView[]): Pro
 }
 
 /** Keeps the places that exist. What the coordinator says about them is only a proposal. */
-export function placesIn({ text, title: proposed, to }: Understood, asked: string, projects: ProjectView[]): Pass {
+export function placesIn({ text, title: proposed, items, to }: Understood, asked: string, projects: ProjectView[]): Pass {
   const labels = labelsOf(projects);
+  const listed = partsFrom({ title: proposed, parts: items }, mostListed);
   const places = to.flatMap(({ as, project: name, run: id, why, also }): Place[] => {
     const project = projectCalled(name, projects);
     if (!project || project.isMissing) return [];
     const place = { path: project.path, project: labels.get(project.path)!, why };
+    // What the user wrote is kept as it is. Without items, the whole message is one idea.
+    if (as === "list") return [listed ? { ...place, as, parts: listed.parts, groupTitle: listed.title } : { ...place, as: "later" }];
     if (isNew(as)) {
       const others = [...new Set(also.flatMap((other) => projectCalled(other, projects) ?? []))].filter((one) => one.path !== project.path && !one.isMissing);
       return [{ ...place, as, ...(others.length > 0 && { also: others.slice(0, mostProjects - 1).map((one) => ({ path: one.path, project: labels.get(one.path)! })) }) }];
@@ -140,6 +153,7 @@ export function describePlace({ as, project, run, parts, also }: Place, item: Ru
     return as === "later" ? `Keep it for later in the backlog of the root, for ${all}` : `Start a run in each of ${all}, one for each part. You approve each of them`;
   }
   if (as === "later") return `Keep it for later in the backlog${where}`;
+  if (as === "list") return `Keep ${parts?.length ?? "these"} ideas in the backlog${where}, as a group, and start nothing`;
   if (as === "split") return `Split it into ${parts?.length ?? "several"} ideas for the backlog${where}, as a group`;
   if (as === "build" || !run) return `Start a new run${where}`;
   const status = item ? ` (${statusOf(item)})` : "";
@@ -163,7 +177,7 @@ export async function passAcross(projects: Pick<Projects, "keepAcross" | "startA
 
 /** Does what the user has chosen. Returns the run that has it now, and what to tell them. */
 export async function passOn(workspace: Workspace, { as, project, run, parts, groupTitle }: Place, { text, title }: Pick<Pass, "text" | "title">): Promise<{ id: string; told: string }> {
-  if (as === "split" && parts) {
+  if ((as === "split" || as === "list") && parts) {
     const ids = await workspace.keepGroup(groupTitle ?? title ?? text, parts);
     return { id: ids[0]!, told: `Kept ${ids.length} ideas for later in the backlog of ${project}, as a group. Each one asks you before it builds anything, and a later one starts only after the ones before it are merged.` };
   }

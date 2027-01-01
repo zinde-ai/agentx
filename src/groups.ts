@@ -6,6 +6,9 @@ import type { Group, Run } from "./types.js";
 /** The most ideas that one intent is split into. More are too much to read before agreeing to them. */
 export const mostParts = 8;
 
+/** The most ideas that a list from the user is kept as. The user wrote them and chose them, so there is no need to read them all before agreeing. */
+export const mostListed = 20;
+
 /** One idea of a split intent, as it is proposed. */
 export interface Part {
   title: string;

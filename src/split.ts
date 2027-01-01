@@ -38,8 +38,8 @@ export function splitTask(cli: CliName, repoRoot: string, now: string, text: str
 }
 
 /** The parts that the agent proposed, made safe: no empty ones, no more than agentx takes, and each waits only for the ones before it. Nothing is returned when it is one change. */
-export function partsFrom({ title, parts }: Split): { title: string; parts: Part[] } | undefined {
-  const kept = parts.flatMap(({ title: name, idea, after }, number) => (idea.trim() ? [{ number, name, idea: idea.trim(), after }] : [])).slice(0, mostParts);
+export function partsFrom({ title, parts }: Split, most = mostParts): { title: string; parts: Part[] } | undefined {
+  const kept = parts.flatMap(({ title: name, idea, after }, number) => (idea.trim() ? [{ number, name, idea: idea.trim(), after }] : [])).slice(0, most);
   if (kept.length < 2) return undefined;
   const placeOf = (number: number) => kept.findIndex((part) => part.number === number - 1);
   return {

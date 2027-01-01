@@ -201,7 +201,7 @@ export class ScriptedProvider implements AiTools {
   prompt = (agent: string, turn: number) => this.calls.filter((call) => call.agent === agent)[turn]!.task.prompt;
 }
 
-const nothing: Understood = { does: "answer", answer: "", project: null, text: "", title: "", to: [] };
+const nothing: Understood = { does: "answer", answer: "", project: null, text: "", title: "", items: [], to: [] };
 export const tell = (answer: string): Understood => ({ ...nothing, answer });
 export const look = (project: string): Understood => ({ ...nothing, does: "look", project });
 export const pass = (text: string, ...to: (Pick<Understood["to"][number], "as" | "project"> & { run?: string; also?: string[] })[]): Understood => ({

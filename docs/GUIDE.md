@@ -256,10 +256,13 @@ An idea is one change that is merged on its own. A big wish is several of them, 
 
 ![A big wish that agentx proposes to split into three ideas](images/split.png)
 
+![A pasted plan that agentx keeps as three ideas, without starting anything](images/list.png)
+
 - **In the backlog**, the ideas of a group are next to each other, each after the ones it needs, with the name of the group and its place, such as `Sell gift cards 2/3`. Select one to see which group it belongs to and what it waits for.
 - **An idea that builds on others** says `After ...` and the name of the idea, until that one is merged. Ideas that start by themselves skip it until then. You can still start it yourself, with `p`, if you know better.
 - **One that is cancelled or left open does not count as merged.** The ideas after it keep waiting. Once you merge a pull request that was left open, on GitHub or GitLab, agentx sees that and lets them go on. Or delete the idea, or start them yourself.
 - **Your team sees the group** too, if the backlog is [in the repository](#where-the-backlog-and-the-plans-are-kept). Each idea has the name of its group and the ideas it waits for in its file, in the lines `group`, `groupTitle`, and `after`.
+- **Your own list becomes a group too.** If you paste a plan and say "add these to the backlog", the coordinator does not plan or split it again. It keeps one idea for each item that you wrote, up to 20, and starts nothing. If an item has to wait for another one, say so in the list.
 - **Claude and Codex can fill a group** when you [hand work over](#hand-work-over-from-claude-or-codex): "split ticket SHOP-42 into ideas for agentx".
 
 ### Where the backlog and the plans are kept
@@ -403,6 +406,7 @@ Type anything into the box, in a project or on the list of all projects, in your
 | "the csv should use commas after all" | It goes to the run that makes the CSV export |
 | "remember for later: sell gift cards" | It goes to [the backlog](#the-backlog), and nothing starts |
 | "sell gift cards, with a table, a checkout field, and an admin page" | An agent reads the project and proposes [a group of ideas](#groups-of-ideas) for the backlog. You read them before they are kept |
+| A plan or list that you paste, with "add these to the backlog" | Each item is kept as an idea in the backlog, as a [group](#groups-of-ideas), in your own words and in your order. You read the list before it is kept. No plan, no tests, and no build start |
 | "the coupons also need a last day" | It becomes a task of the run that builds the coupons |
 | "semicolons" | It answers the question that a run waits with |
 | "never merge payment changes without me" | It becomes a [rule](#say-a-rule-in-your-own-words), once you agree |

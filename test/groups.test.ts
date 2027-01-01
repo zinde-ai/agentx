@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { describePlace, partsText, passOn } from "../src/coordinator.js";
+import { describePlace, partsText, passOn, placesIn } from "../src/coordinator.js";
 import { entryOf, readEntry } from "../src/backlog.js";
 import { groupOf, isBlocked, newGroupId, waitsOn } from "../src/groups.js";
 import { newRun } from "../src/pipeline.js";
@@ -219,6 +219,44 @@ describe("a big intent that is typed", () => {
     const { turns, error } = await questions.settled(questions.ask(intent));
     expect(error).toBeUndefined();
     expect(turns[0]!.reply!.pass!.to).toMatchObject([{ as: "build" }]);
+  });
+});
+
+describe("a list that the user pasted", () => {
+  const pasted = "1. Add a coupon field\n2. Show coupons on the receipt\n3. Add an admin page for coupons";
+  const said = (items: Split["parts"], as: "list" | "build" = "list") => ({ ...pass(pasted, { as, project: "repo" }), title: "Coupons", items });
+  const items = [part("Add a coupon field"), part("Show coupons on the receipt", [1]), part("Add an admin page for coupons")];
+
+  it("is kept as the user wrote it, with no agent that reads the project and no run", async () => {
+    const sample = sampleRepo();
+    const provider = new ScriptedProvider({ coordinator: [() => said(items)] });
+    const questions = questionsFor(sample, provider);
+    const { turns, error } = await questions.settled(questions.ask(`add these to the backlog\n${pasted}`));
+    expect(error).toBeUndefined();
+    expect(provider.calls.map(({ agent }) => agent)).toEqual(["coordinator"]);
+    const work = turns[0]!.reply!.pass!;
+    expect(work.to).toMatchObject([{ as: "list", path: sample.repo, groupTitle: "Coupons", parts: [{ title: "Add a coupon field", after: [] }, { title: "Show coupons on the receipt", after: [0] }, { title: "Add an admin page for coupons", after: [] }] }]);
+    expect(turns[0]!.reply!.answer).toContain("1. Add a coupon field\n2. Show coupons on the receipt (after 1)\n3. Add an admin page for coupons");
+    expect(describePlace(work.to[0]!, undefined, true)).toBe("Keep 3 ideas in the backlog, as a group, and start nothing");
+    const { workspace } = workspaceFor(sample);
+    const { told } = await passOn(workspace, work.to[0]!, work);
+    expect(told).toContain("Kept 3 ideas for later");
+    const runs = workspace.current().runs.map(({ run }) => run);
+    expect(runs).toHaveLength(3);
+    expect(runs.every(({ isLater, stage }) => isLater && stage === "prepare")).toBe(true);
+    await workspace.close();
+  });
+
+  it("keeps more ideas than an agent proposes", () => {
+    const many = Array.from({ length: 12 }, (_, number) => part(`Idea ${number + 1}`));
+    const { to } = placesIn({ ...said(many) }, pasted, [{ path: "/repo", name: "repo", runs: [] } as never]);
+    expect(to[0]!.parts).toHaveLength(12);
+  });
+
+  it("is a single idea for later when there are no items to keep apart", () => {
+    const { to } = placesIn(said([part("Only one")]), pasted, [{ path: "/repo", name: "repo", runs: [] } as never]);
+    expect(to).toMatchObject([{ as: "later" }]);
+    expect(to[0]!.parts).toBeUndefined();
   });
 });
 
