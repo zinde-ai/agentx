@@ -399,6 +399,7 @@ How memory works:
 
 - Setup is a guided screen that looks at the project without an AI, and `agentx doctor` checks that everything is in place.
 - Users can change the token margin and the size of a run. The merge and new dependencies always stay with the user. Only auto mode can approve a plan for them.
+- agentx looks for a newer version on npm once a day and says so when the user closes it. It only installs one when the user chose `agentx update auto`, which is off by default, like auto mode. An install runs code that someone else published, and npm may not be allowed to write where agentx lives, so the user decides, and the notice is enough for most. The install waits until no run is at work, in the background or in another window, because it replaces files that a run may still read. A version that failed is not tried again by itself. It asks npm through its own command, so that the registry and the proxy of the user count, and it installs only a version of the form `1.2.3` (**decided** on 1 January 2027).
 
 ## 10. Roadmap
 

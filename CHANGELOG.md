@@ -2,6 +2,10 @@
 
 What changed in each version of agentx. The newest is on top.
 
+## Unreleased
+
+- agentx tells you when a newer version is on npm, and `agentx update` installs it. `agentx update auto` does it by itself when you close agentx and no run is at work, and `agentx update off` turns the check off.
+
 ## 0.1.0
 
 The first version on npm. Install it with `npm install -g agentx-factory`, then run `agentx doctor` and `agentx`.
