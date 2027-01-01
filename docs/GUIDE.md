@@ -394,6 +394,8 @@ agentx --version                        # print the version
 agentx --help                           # show all of this
 ```
 
+A command word with more words after it, such as `agentx stop now`, is refused, so that a typo does not start a run. To give agentx an idea that starts with a command word, put it in quotes: `agentx "stop the server from crashing"`.
+
 ## The coordinator
 
 Type anything into the box, in a project or on the list of all projects, in your own words and in any language. A small, fast agent, the coordinator, reads it and finds out what you mean. It goes by the meaning, so typos and a missing question mark do not matter.

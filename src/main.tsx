@@ -69,11 +69,27 @@ Options:
   --version              Show the installed version
 `;
 
+/** Reads the words after `agentx`. What Node says about a wrong option is a stack trace, so it becomes a sentence. */
+function readArguments() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: { base: { type: "string" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } },
+    });
+  } catch (error) {
+    const option = /'(--?[\w-]+)/.exec(error instanceof Error ? error.message : "")?.[1] ?? "";
+    const code = (error as { code?: string }).code;
+    if (code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") throw new UserError(`agentx has no option ${option}. See agentx --help.`);
+    if (code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") throw new UserError(`${option} needs a value, such as: agentx ${option} main. See agentx --help.`);
+    throw error;
+  }
+}
+
+/** Commands that are one word. With more words after them, agentx cannot tell a typo from an idea. */
+const commandWords = ["doctor", "stop", "mcp", "phone", "connect", "setup", "agents", "resume"];
+
 async function main() {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: { base: { type: "string" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } },
-  });
+  const { values, positionals } = readArguments();
   const [command, ...rest] = positionals;
   if (values.help) return console.log(`${help}\nTo update agentx, run: ${updateCommand()}`);
   if (values.version) return console.log(ownVersion());
@@ -93,8 +109,8 @@ async function main() {
   if (command === "mcp" && rest.length === 0) return serve(store);
   if (command === "phone" && rest.length === 0) return phone(here, store);
   const tool = cliNames.find((name) => name === rest[0]);
-  if (command === "connect" && rest.length <= 1 && (tool || rest.length === 0)) {
-    if (!tool) throw new UserError(`Name the tool to connect: ${cliNames.map((name) => `agentx connect ${name}`).join(", or ")}.`);
+  if (command === "connect" && rest.length <= 1) {
+    if (!tool) throw new UserError(`${rest[0] ? `agentx cannot connect "${rest[0]}". ` : ""}Name the tool to connect: ${cliNames.map((name) => `agentx connect ${name}`).join(", or ")}.`);
     await connectTo(tool);
     return console.log(`${clis[tool].label.replace(" CLI", "")} can now hand work to agentx, in every project. Start a new session there and say, for example:\n  "Give this to agentx: add a CSV export to the reports page"\nWork starts while agentx is open, or while it works in the background. ${
       tool === "claude"
@@ -119,6 +135,10 @@ async function main() {
   }
   if (!command) return openApp(here, store, {}, values.base);
 
+  // A command with more words than it takes, such as `agentx stop now`. An idea in quotes is one word for the terminal, so it does not end up here.
+  if (commandWords.includes(command!) && positionals.length > 1) {
+    throw new UserError(`"agentx ${command}" does not take "${rest.join(" ")}". To give agentx an idea that starts with "${command}", put it in quotes: agentx "${positionals.join(" ")}"`);
+  }
   const idea = positionals.join(" ").trim();
   // Some languages write a whole sentence without a space.
   if (/^[\w-]+$/.test(idea)) throw new UserError(`Unknown command "${idea}". Describe an idea in a sentence, or see agentx --help.`);
