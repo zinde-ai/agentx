@@ -7,7 +7,7 @@ import { passOn, placesIn } from "../src/coordinator.js";
 import { ongoingIn } from "../src/ongoing.js";
 import { newRun } from "../src/pipeline.js";
 import { RunStore } from "../src/store.js";
-import { cleanTitle, needsTitle, writeTitles, type TitleWriter } from "../src/titles.js";
+import { cleanTitle, keepName, needsTitle, writeTitles, type TitleWriter } from "../src/titles.js";
 import { titleOf } from "../src/types.js";
 import { git, pass, sampleRepo, ScriptedProvider, spec, workspaceFor } from "./helpers.js";
 
@@ -35,6 +35,20 @@ describe("titles", () => {
     expect(cleanTitle("a".repeat(200))).toHaveLength(80);
   });
 
+  it("keep the name or number of the task that the text starts with", async () => {
+    expect(keepName("Fix the slow login", "T298 the login is slow")).toBe("T298: Fix the slow login");
+    expect(keepName("Fix the slow login", "[SHOP-42] the login is slow")).toBe("SHOP-42: Fix the slow login");
+    expect(keepName("Fix the slow login", "#12 the login is slow")).toBe("#12: Fix the slow login");
+    expect(keepName("Fix the slow login", "3. the login is slow")).toBe("3. Fix the slow login");
+    expect(keepName("Fix T298 login", "T298 the login is slow")).toBe("Fix T298 login");
+    expect(keepName("Fix the slow login", "the login is slow, see T298")).toBe("Fix the slow login");
+    expect(keepName("Use UTF-8", "UTF-8 is needed in the export")).toBe("Use UTF-8");
+    expect(keepName(undefined, "T298 x")).toBeUndefined();
+    const provider = new ScriptedProvider({ titles: [() => ({ titles: [{ number: 1, title: "Fix the slow login" }] })] });
+    const [found] = await writeTitles(["T298 hey the login is really slow since last week, can you look why please"], { config: parseConfig({}), provider, cwd: "/", signal: new AbortController().signal });
+    expect(found?.title).toBe("T298: Fix the slow login");
+  });
+
   it("come from one call of a small model without tools, which shares its cost out", async () => {
     const provider = new ScriptedProvider({ titles: [() => ({ titles: [{ number: 2, title: "Accept gift cards." }, { number: 1, title: "Fix the slow login" }] })] });
     const found = await writeTitles([long, other, "Something else"], { config: parseConfig({}), provider, cwd: "/", signal: new AbortController().signal });
@@ -56,6 +70,17 @@ describe("titles", () => {
     // The plan has a better one.
     expect(titleOf(view(id).run)).toBe(spec.title);
     expect(asked).toEqual([[long]]);
+    await workspace.close();
+  });
+
+  it("of the plan keep the ticket that the idea starts with, and so does the pull request", async () => {
+    const sample = sampleRepo();
+    const provider = new ScriptedProvider({ spec: [() => ({ spec })] });
+    const { workspace, view, decision } = workspaceFor(sample, { provider });
+    const id = await workspace.start("T298 add gift cards");
+    await until(() => expect(decision(id)).toBeDefined());
+    expect(view(id).run.spec?.title).toBe(`T298: ${spec.title}`);
+    expect(titleOf(view(id).run)).toBe(`T298: ${spec.title}`);
     await workspace.close();
   });
 

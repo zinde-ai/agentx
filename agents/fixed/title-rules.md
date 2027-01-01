@@ -3,5 +3,6 @@
 - Name the thing that it is really about. Leave out greetings, reasons, and how it should be done.
 - Do not repeat the user's sentence with fewer words when a clearer name exists.
 - When the text starts with a number that puts it in an order, such as "3.", keep that number at the start.
+- When the text names a ticket or task, such as "T298", "SHOP-42" or "#12", keep that name in the title, at the start: "T298: Fix the slow login". It does not count as one of the words.
 - Keep the names of products, files, and commands as they are written. Write in the language of the text.
 - When the text does not say what to do, name its topic. Never add something that is not in it.

@@ -127,6 +127,7 @@ How tasks and the backlog work (**suggested**, except for the above):
 - The user can add, edit, move, and remove tasks until they are built. A task that comes after the build takes the run back to it. An idea can be kept for later, and only the user starts it.
 
 - Decided on 30 December 2026: an AI writes a short title for what the user typed, instead of showing their whole text in the lists. The coordinator reads each message anyway, so it writes the title along with it. Only what does not pass through it, such as an idea typed into the backlog, needs a call of its own, to the smallest model and for several texts at once. Nothing waits for a title, and once there is a plan, its title takes over.
+- Decided on 1 January 2027: a title keeps the name or number of the task that the text starts with, such as `T298` or `SHOP-42`. A small model leaves it out when it makes a text short, and the user finds work by that name. The rule is in the instructions of the agents, and `keepName` in `src/titles.ts` adds it to any title that still lacks it, because a prompt alone is not a promise. It looks only at the start of the text, where a name is meant as a name, so that something like `UTF-8` in the middle is left alone.
 
 **Decided** on 30 December 2026: a finished change reaches the merge without manual steps. How that works (**suggested**):
 
