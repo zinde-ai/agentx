@@ -1,28 +1,31 @@
 import { execFile } from "node:child_process";
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { promisify } from "node:util";
 import { isInBackground } from "./background.js";
 import type { RunStore } from "./store.js";
 
 // agentx finds out that npm has a newer version, and can install it. It only touches the files of agentx when nothing is at work.
 
-/** `notify` says that a version is out. `auto` also installs it, and `off` does not even ask npm. */
-export type UpdateMode = "notify" | "auto" | "off";
+/** `ask` asks the user once for each new version, and installs it on a yes. `auto` installs without asking, and `off` does not even ask npm. */
+export type UpdateMode = "ask" | "auto" | "off";
 
-export const updateModes: UpdateMode[] = ["notify", "auto", "off"];
+export const updateModes: UpdateMode[] = ["ask", "auto", "off"];
 
 /** How long an answer of npm is good. agentx is not asked more than once a day. */
 export const checkEvery = 24 * 60 * 60 * 1000;
 
 /** What is kept in the home folder. */
 interface Saved {
-  /** Left out for `notify`. */
+  /** Left out for `ask`. */
   mode?: "auto" | "off";
   checkedAt?: string;
   latest?: string;
   /** The version that an update failed for. `auto` does not try that one again, so that a failure does not repeat at every exit. */
   failed?: string;
+  /** The version that the user said no to. It is not asked about again. */
+  declined?: string;
 }
 
 /** Only these reach npm as a version. What it answers is not trusted, because it is part of a command. */
@@ -90,11 +93,11 @@ export class Updates {
   }
 
   async mode(): Promise<UpdateMode> {
-    return (await this.read()).mode ?? "notify";
+    return (await this.read()).mode ?? "ask";
   }
 
   async setMode(mode: UpdateMode): Promise<void> {
-    await this.change(({ mode: _, ...saved }) => (mode === "notify" ? saved : { ...saved, mode }));
+    await this.change(({ mode: _, ...saved }) => (mode === "ask" ? saved : { ...saved, mode }));
   }
 
   /**
@@ -130,6 +133,15 @@ export class Updates {
     return (await this.read()).failed === version;
   }
 
+  /** Whether the user has said no to this version. */
+  async hasDeclined(version: string): Promise<boolean> {
+    return (await this.read()).declined === version;
+  }
+
+  async decline(version: string): Promise<void> {
+    await this.change((saved) => ({ ...saved, declined: version })).catch(() => undefined);
+  }
+
   /** Installs the version. Says what went wrong, and remembers it. */
   async install(version: string): Promise<{ ok: true } | { ok: false; reason: string }> {
     try {
@@ -145,16 +157,45 @@ export class Updates {
   private now = () => (this.options.now ?? Date.now)();
 }
 
-/** What a window says after it closed, when there is a newer version. Says nothing when there is none. */
-export async function afterClosing(updates: Updates, newer: Promise<string | undefined>, current: string, options: { goesOn: boolean; say?: (line: string) => void }): Promise<void> {
+/** Asks a question that is answered with yes or no, on the terminal that agentx was started in. Nothing but y or yes counts as yes. */
+export async function askYesNo(question: string): Promise<boolean> {
+  // The window gave the terminal back, but may have left it without echo.
+  if (process.stdin.isTTY) process.stdin.setRawMode(false);
+  const lines = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return /^y(es)?$/i.test((await lines.question(question)).trim());
+  } finally {
+    lines.close();
+  }
+}
+
+/**
+ * What a window says after it closed, when there is a newer version. Says nothing when there is none.
+ * By default it asks whether to install it. The question is put once for each version, and only when nothing is at work.
+ */
+export async function afterClosing(
+  updates: Updates,
+  newer: Promise<string | undefined>,
+  current: string,
+  options: { goesOn: boolean; say?: (line: string) => void; /** `false` for a terminal that cannot be asked. */ ask?: ((question: string) => Promise<boolean>) | false },
+): Promise<void> {
   const say = options.say ?? console.log;
   const version = await newer.catch(() => undefined);
   if (!version) return;
+  const mode = await updates.mode();
   const manual = `agentx ${version} is out, and this is ${current}. To update, run: agentx update`;
-  if ((await updates.mode()) !== "auto") return say(`\n${manual}`);
-  if (await updates.hasFailed(version)) return say(`\n${manual}\nUpdating by itself failed before. Run agentx update to see why.`);
-  if (options.goesOn || (await updates.isBusy())) return say(`\nagentx ${version} is out. It updates itself once no run is at work.`);
-  say(`\nUpdating agentx from ${current} to ${version}...`);
+  if (mode === "auto" && (await updates.hasFailed(version))) return say(`\n${manual}\nUpdating by itself failed before. Run agentx update to see why.`);
+  if (mode === "ask" && (await updates.hasDeclined(version))) return;
+  if (options.goesOn || (await updates.isBusy())) return say(`\nagentx ${version} is out. ${mode === "auto" ? "It updates itself" : "You can update it"} once no run is at work.`);
+  if (mode === "ask") {
+    const ask = options.ask === false ? undefined : (options.ask ?? (process.stdin.isTTY && process.stdout.isTTY ? askYesNo : undefined));
+    if (!ask) return say(`\n${manual}`);
+    if (!(await ask(`\nagentx ${version} is out, and this is ${current}. Update now? [y/N] `))) {
+      await updates.decline(version);
+      return say(`Not now. To update later, run: agentx update`);
+    }
+  }
+  say(`${mode === "ask" ? "" : "\n"}Updating agentx from ${current} to ${version}...`);
   const result = await updates.install(version);
   say(result.ok ? `agentx ${version} is installed. It is used the next time you open agentx.` : `Updating failed, so you keep ${current}:\n${result.reason}\nRun agentx update to try again.`);
 }

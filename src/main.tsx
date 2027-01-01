@@ -62,7 +62,7 @@ Usage, inside a git repository, or in an empty folder to start a new project:
   agentx stop            Pause the runs that go on in the background while agentx is closed
   agentx connect <tool>  Let claude or codex hand work to agentx, and manage it from there
   agentx phone           Use agentx from the Claude app on your phone, while this command runs
-  agentx update [mode]   Install the newest version, or choose: notify (the default), auto, or off
+  agentx update [mode]   Install the newest version, or choose: ask (the default), auto, or off
   agentx doctor          Check that everything agentx needs is in place
 
 Options:
@@ -236,8 +236,8 @@ const updatesOf = (store: RunStore) => new Updates({ home: agentxHome(), name: o
 const isFromNpm = () => !existsSync(join(ownFolder, "src"));
 
 const modeText: Record<UpdateMode, string> = {
-  notify: "agentx says when a newer version is out, and you update it with: agentx update",
-  auto: "agentx installs a newer version by itself when you close it, and only while no run is at work",
+  ask: "agentx asks when you close it, once for each newer version, whether to install it",
+  auto: "agentx installs a newer version by itself when you close it, without asking, and only while no run is at work",
   off: "agentx does not look for a newer version",
 };
 

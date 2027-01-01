@@ -8,16 +8,17 @@ import { afterClosing, checkEvery, isNewer, Updates } from "../src/update.js";
 function setup(options: { latest?: string | Error; install?: Error } = {}) {
   const home = mkdtempSync(join(tmpdir(), "agentx-update-"));
   let now = Date.parse("2027-01-01T10:00:00Z");
+  let latest = options.latest ?? "0.2.0";
   const latestOnNpm = vi.fn(async () => {
-    if (options.latest instanceof Error) throw options.latest;
-    return options.latest ?? "0.2.0";
+    if (latest instanceof Error) throw latest;
+    return latest;
   });
   const install = vi.fn(async () => {
     if (options.install) throw options.install;
   });
   const updates = new Updates({ home, name: "agentx-factory", current: "0.1.0", store: new RunStore(home), latestOnNpm, install, now: () => now });
   const lines: string[] = [];
-  return { home, updates, latestOnNpm, install, lines, say: (line: string) => lines.push(line), later: (time: number) => (now += time) };
+  return { home, updates, latestOnNpm, install, lines, say: (line: string) => lines.push(line), later: (time: number) => (now += time), latest: (version: string) => (latest = version) };
 }
 
 it.each([
@@ -36,13 +37,13 @@ it.each([
 });
 
 describe("Updates", () => {
-  it("only notifies, until the user chooses otherwise", async () => {
+  it("asks, until the user chooses otherwise", async () => {
     const { updates } = setup();
-    expect(await updates.mode()).toBe("notify");
+    expect(await updates.mode()).toBe("ask");
     await updates.setMode("auto");
     expect(await updates.mode()).toBe("auto");
-    await updates.setMode("notify");
-    expect(await updates.mode()).toBe("notify");
+    await updates.setMode("ask");
+    expect(await updates.mode()).toBe("ask");
   });
 
   it("asks npm once a day, and says which version is newer", async () => {
@@ -91,13 +92,55 @@ describe("Updates", () => {
 });
 
 describe("after a window closed", () => {
-  const close = (context: ReturnType<typeof setup>, goesOn = false) => afterClosing(context.updates, context.updates.newer(), "0.1.0", { goesOn, say: context.say });
+  const close = (context: ReturnType<typeof setup>, goesOn = false, ask: ((question: string) => Promise<boolean>) | false = false) =>
+    afterClosing(context.updates, context.updates.newer(), "0.1.0", { goesOn, say: context.say, ask });
 
-  it("says that a version is out, and installs nothing", async () => {
+  it("asks whether to install, and installs on a yes", async () => {
+    const context = setup();
+    const ask = vi.fn(async (_question: string) => true);
+    await close(context, false, ask);
+    expect(ask).toHaveBeenCalledWith("\nagentx 0.2.0 is out, and this is 0.1.0. Update now? [y/N] ");
+    expect(context.install).toHaveBeenCalledWith("agentx-factory", "0.2.0");
+    expect(context.lines.join("\n")).toContain("agentx 0.2.0 is installed");
+  });
+
+  it("installs nothing on a no, and does not ask again about that version", async () => {
+    const context = setup();
+    const ask = vi.fn(async (_question: string) => false);
+    await close(context, false, ask);
+    expect(context.install).not.toHaveBeenCalled();
+    expect(context.lines.join("\n")).toContain("Not now. To update later, run: agentx update");
+    context.lines.length = 0;
+    await close(context, false, ask);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(context.lines).toEqual([]);
+  });
+
+  it("asks again when an even newer version is out", async () => {
+    const context = setup();
+    const ask = vi.fn(async (_question: string) => false);
+    await close(context, false, ask);
+    context.later(checkEvery + 1);
+    context.latest("0.3.0");
+    await close(context, false, ask);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it("only says that a version is out where it cannot ask", async () => {
     const context = setup();
     await close(context);
     expect(context.lines.join("\n")).toContain("agentx 0.2.0 is out, and this is 0.1.0. To update, run: agentx update");
     expect(context.install).not.toHaveBeenCalled();
+  });
+
+  it("does not ask while a run is at work, and has not heard a no either", async () => {
+    const context = setup();
+    const ask = vi.fn(async (_question: string) => true);
+    await close(context, true, ask);
+    expect(ask).not.toHaveBeenCalled();
+    expect(context.install).not.toHaveBeenCalled();
+    expect(context.lines.join("\n")).toContain("You can update it once no run is at work");
+    expect(await context.updates.hasDeclined("0.2.0")).toBe(false);
   });
 
   it("says nothing when there is nothing newer", async () => {
@@ -109,7 +152,9 @@ describe("after a window closed", () => {
   it("installs the newer version in auto mode, when nothing is at work", async () => {
     const context = setup();
     await context.updates.setMode("auto");
-    await close(context);
+    const ask = vi.fn(async (_question: string) => true);
+    await close(context, false, ask);
+    expect(ask).not.toHaveBeenCalled();
     expect(context.install).toHaveBeenCalledWith("agentx-factory", "0.2.0");
     expect(context.lines.join("\n")).toContain("agentx 0.2.0 is installed");
   });

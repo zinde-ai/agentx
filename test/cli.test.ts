@@ -120,7 +120,7 @@ describe("agentx update", () => {
   it("refuses a way that it does not know", () => {
     const { result } = agentx(root, ["update", "sometimes"]);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("Choose one of: notify, auto, off");
+    expect(result.stderr).toContain("Choose one of: ask, auto, off");
   });
 
   it("leaves a copy of the source code to git", () => {

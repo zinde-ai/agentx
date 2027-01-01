@@ -93,20 +93,22 @@ npm install -g agentx-factory@latest
 
 `agentx doctor` shows which version you have, and how to update it.
 
-You do not have to remember that. agentx asks npm once a day, while you work, whether a newer version is out. When you close agentx and there is one, it tells you:
+You do not have to remember that. agentx asks npm once a day, while you work, whether a newer version is out. When you close agentx and there is one, it asks you:
 
 ```
-agentx 0.2.0 is out, and this is 0.1.0. To update, run: agentx update
+agentx 0.2.0 is out, and this is 0.1.0. Update now? [y/N]
 ```
 
-`agentx update` installs it. It does nothing while a run is at work, because the files of agentx would change under it. Close agentx and run `agentx stop` first.
+Type `y` to install it. It is used the next time you open agentx. Anything else leaves it, and agentx does not ask about that version again. To update later, run `agentx update`.
 
-To have agentx install the new version by itself, run `agentx update auto`. It then does so when you close agentx, and only when no run is at work, in the background or in another window. Otherwise it waits for the next time. If the install fails, for example because npm may not write to its folder, agentx says why, keeps the version you have, and does not try that version again by itself. The new version is used the next time you open agentx.
+agentx only asks, and only installs, while no run is at work, in the background or in another window, because the files of agentx would change under it. Until then it says so. `agentx update` does the same as a yes at any time. Close agentx and run `agentx stop` first if a run is at work.
+
+If the install fails, for example because npm may not write to its folder, agentx says why and keeps the version you have.
 
 | Command | What agentx does |
 | --- | --- |
-| `agentx update notify` | Says that a newer version is out. This is the default |
-| `agentx update auto` | Installs it by itself when you close agentx and nothing is at work |
+| `agentx update ask` | Asks you when you close agentx, once for each newer version. This is the default |
+| `agentx update auto` | Installs it without asking, when you close agentx and nothing is at work. If that fails, it does not try the same version again by itself |
 | `agentx update off` | Does not look for a newer version |
 
 The choice is kept on your computer, in `~/.agentx/update.json`. A copy of the source code is not looked after this way. Update it with `git pull && npm install`.
@@ -408,7 +410,7 @@ agentx agents builder                   # show everything one agent is told
 agentx connect claude                   # let Claude hand work to agentx, or codex
 agentx phone                            # use agentx from the Claude app on your phone
 agentx update                           # install the newest version from npm
-agentx update auto                      # install newer versions by itself, or notify, or off
+agentx update auto                      # install newer versions without asking, or ask, or off
 agentx doctor                           # check that everything is in place
 agentx --base develop                   # start from this branch and merge into it
 agentx --version                        # print the version
