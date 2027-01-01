@@ -131,7 +131,8 @@ const packageRegistries = [
 ];
 
 /** Credentials that no agent, and no code an agent wrote, has a use for. */
-const secretVariables = /^(ANTHROPIC_|CLAUDE_|OPENAI_|CODEX_|AWS_|AZURE_|GOOGLE_|GH_|GITHUB_)|(^|_)((AUTH)?TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?|PAT|API_?KEY|(ACCESS|SECRET|PRIVATE|AUTH)_KEY)$/i;
+const secretVariables =
+  /^(ANTHROPIC_|CLAUDE_|OPENAI_|CODEX_|AWS_|AZURE_|GOOGLE_|GH_|GITHUB_|BUNDLE_\w*__)|(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?)$|(^|_)(PAT|AUTH|DSN|API_?KEY|(ACCESS|SECRET|PRIVATE|AUTH)_?KEY|AUTHTOKEN|DOCKER_AUTH_CONFIG)$|_PWD$/i;
 
 const secretFiles = ["~/.ssh", "~/.aws", "~/.azure", "~/.gnupg", "~/.kube", "~/.netrc", "~/.npmrc", "~/.pypirc", "~/.git-credentials", "~/.docker", "~/.claude", "~/.claude.json", "~/.codex", "~/.config/gh", "~/.config/glab-cli", "~/Library/Application Support/glab-cli", "~/.config/gcloud", "~/.config/anthropic"];
 

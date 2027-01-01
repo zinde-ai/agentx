@@ -22,6 +22,7 @@ import { decideTrial, noteTrial } from "./practice.js";
 import { clearPictures, failedToShow, isShown, picturesFolder, readable, resultEvidence, resultSections, showLimit, takePictures, whatToShow } from "./result.js";
 import { installedTools, isNewProject } from "./project.js";
 import { needsSecurityReview, notNeeded } from "./risk.js";
+import { secretsIn } from "./secrets.js";
 import { judge, type Verdict } from "./safeguards.js";
 import { timedStep } from "./outcomes.js";
 import { Places, type Place } from "./places.js";
@@ -1024,6 +1025,9 @@ export class Pipeline {
           ...(run.planReview?.concerns.length ? [`The plan reviewer of auto mode has concerns, so it did not approve the plan: ${run.planReview.concerns.join(" ")}`] : []),
         ];
     const others = this.otherCommands();
+    const { allowWrite, allowRead, allowedDomains } = deps.config.sandbox;
+    const opened = [...(allowWrite.length > 0 ? [`write to ${allowWrite.join(", ")}`] : []), ...(allowRead.length > 0 ? [`read ${allowRead.join(", ")}`] : []), ...(allowedDomains.length > 0 ? [`reach ${allowedDomains.join(", ")}`] : [])];
+    if (opened.length > 0) notes.push(`The settings of this project let the commands of agents ${opened.join("; and ")}, on top of what agentx gives them. Check that this is right, above all if you did not write ${configFile}.`);
     const reviewed = await this.reviewPlan([...(setup ? [`Setup: ${setup}`] : []), ...(test ? [`Tests: ${test}`] : []), ...others], notes);
     if (reviewed?.stage) return reviewed.stage;
     const answer = reviewed?.answer ?? await this.decide({
@@ -1100,6 +1104,13 @@ export class Pipeline {
     if (!(await deps.autoMode?.())) return undefined;
     // What other people wrote may have shaped the plan, so the user reads it. That includes work from a tool, which can pass on a ticket.
     if (run.handover) return undefined;
+    // The setup command runs with the user's normal access, before any safety check. An AI that has read the same text is not enough for that.
+    const { setup } = this.commands();
+    if (setup && !canAlwaysAllow(setup)) {
+      notes.push(`Auto mode leaves this plan to you, because the setup command "${setup}" is not a plain install of what the project names. It runs with your normal access.`);
+      this.say("Auto mode leaves the plan to you, because the setup command is not a plain install");
+      return undefined;
+    }
     const review = (run.planReview ??= { rounds: 0, concerns: [] });
     if (review.rounds >= maxPlanReviews) return undefined;
     let report: PlanReview;
@@ -2973,6 +2984,8 @@ export class Pipeline {
     await this.keepPlan();
     await this.keepDiff();
     const sha = await worktree.head();
+    const secret = await this.askAboutSecrets();
+    if (secret) return secret;
     if (deps.forge) {
       const { name } = deps.forge;
       this.say(`Opening the ${requestOn(name)}`);
@@ -2989,6 +3002,38 @@ export class Pipeline {
       if (stage) return stage;
     }
     return this.askToMerge(sha);
+  }
+
+  /**
+   * Nothing is pushed that looks like a key or a login, unless the user has seen it. It goes by the shape of the text, not by an agent,
+   * and also for runs that skip the reviews. What is pushed, stays public once the repository is.
+   */
+  private async askAboutSecrets(): Promise<Stage | undefined> {
+    const { run, worktree } = this;
+    const known = new Set(run.secretsAllowed);
+    const found = secretsIn(await worktree.diff(run.baseSha)).filter(({ id }) => !known.has(id));
+    if (found.length === 0) return undefined;
+    const places = [...new Set(found.map(({ kind, file, line }) => `${file}${line ? `:${line}` : ""}: looks like ${kind}`))];
+    const answer = await this.decide({
+      title: "This change may hold a secret. Push it anyway?",
+      sections: [
+        { title: "What agentx found", items: places, tone: "bad" },
+        { title: "Why you are asked", text: "agentx is about to push the branch and open the request. A key that is pushed has to be treated as lost, also if the branch is deleted later." },
+      ],
+      options: [
+        { id: "fix", label: "Have the builder take it out" },
+        { id: "push", label: "It is not a secret, go on" },
+        { id: "cancel", label: "Cancel the run" },
+      ],
+    });
+    if (answer.id === "cancel") return this.cancel();
+    if (answer.id === "push") {
+      run.secretsAllowed = [...known, ...found.map(({ id }) => id)];
+      await this.save();
+      return undefined;
+    }
+    run.fixes = { ...run.fixes, builder: `agentx found text in the change that looks like a secret:\n${places.join("\n")}\nTake it out of the files, and read it from the environment or a setting instead. Do not print the value anywhere.` };
+    return this.sendBack("The change holds something that looks like a secret");
   }
 
   /** Looks whether somebody has merged or closed the pull request without agentx. Returns where the run goes then. */

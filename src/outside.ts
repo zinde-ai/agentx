@@ -11,15 +11,38 @@ export const isDownload = (command: string) => downloads.includes(command);
 /** Files that decide what a download runs, such as .cargo/config.toml or rust-toolchain.toml. */
 export const steersDownloads = (file: string) => /(^|\/)(\.|rust-toolchain)/.test(file);
 
-/** Tools that install what a project needs. A permission that lasts is only for them, because most others can do anything. */
-const installers = new Set(["cargo", "rustup", "go", "npm", "pnpm", "yarn", "bun", "corepack", "pip", "pip3", "uv", "poetry", "pipenv", "bundle", "gem", "mvn", "gradle", "composer", "mix", "dotnet", "swift", "pod", "flutter", "dart", "brew"]);
+/** A flag that only switches something on. A flag with a value, such as --registry, is not one of these. */
+const flag = String.raw`(?: --(?!global\b|location\b|force\b|user\b|unsafe)[a-z][a-z-]*)*`;
+/** A file of the project, by a plain relative name. */
+const projectFile = String.raw`(?!-)(?!.*\.\.)[\w][\w./-]*`;
 
-/** Whether the user can allow a command for good. Only one plain command, and none that starts another program. */
-export function canAlwaysAllow(command: string): boolean {
-  if (!/^[\w@%+=:,./ -]+$/.test(command)) return false;
-  const [tool = "", ...words] = command.split(" ");
-  return installers.has(tool) && !words.some((word) => /^(run|run-script|exec|x|dlx|create|eval)$/.test(word));
-}
+/**
+ * The commands that the user can allow for good: the ones that install or download what the project itself names. Publishing, logging in,
+ * changing the tool's settings, installing a package by its name or its address, and running scripts are not among them.
+ */
+const installs = [
+  String.raw`(?:npm|pnpm) (?:ci|install|i)${flag}`,
+  String.raw`yarn(?: install)?${flag}`,
+  String.raw`bun install${flag}`,
+  String.raw`cargo (?:fetch|check|build)${flag}`,
+  String.raw`go mod (?:download|tidy)`,
+  String.raw`pip3? install${flag}(?: -r ${projectFile})?`,
+  String.raw`uv (?:sync|lock)${flag}`,
+  String.raw`poetry install${flag}`,
+  String.raw`pipenv install${flag}`,
+  String.raw`bundle install${flag}`,
+  String.raw`composer install${flag}`,
+  String.raw`mvn (?:dependency:go-offline|dependency:resolve|compile|test-compile)${flag}`,
+  String.raw`gradle (?:dependencies|assemble|classes)${flag}`,
+  String.raw`dotnet (?:restore|build)${flag}`,
+  String.raw`mix deps\.get`,
+  String.raw`(?:dart|flutter) pub get`,
+  String.raw`swift package resolve`,
+  String.raw`pod install${flag}`,
+].map((pattern) => new RegExp(`^${pattern}$`));
+
+/** Whether the user can allow a command for good. Only one plain install of what the project names, and none that starts another program. */
+export const canAlwaysAllow = (command: string): boolean => installs.some((pattern) => pattern.test(command));
 
 /** A longer one is hard to judge. Whoever proposes it can still describe it as a step. */
 const longest = 300;

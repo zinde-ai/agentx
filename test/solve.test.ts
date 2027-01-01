@@ -188,7 +188,7 @@ describe("a command outside the sandbox", { concurrent: false }, () => {
 
   it("can be allowed for good, only for a plain command of a package manager", () => {
     for (const command of ["npm ci", "cargo fetch --locked", "pip install -r requirements.txt", "mvn dependency:go-offline"]) expect(canAlwaysAllow(command), command).toBe(true);
-    for (const command of ["npm ci && rm -rf x", "bash fix.sh", "curl https://example.com", "rm -rf node_modules", "npm run build", "npx tool", "npm exec tool", "FOO=1 npm ci", "sudo npm ci", "npm ci > /tmp/x", "npm ci $HOME", "./npm ci"]) expect(canAlwaysAllow(command), command).toBe(false);
+    for (const command of ["npm ci && rm -rf x", "bash fix.sh", "curl https://example.com", "rm -rf node_modules", "npm run build", "npx tool", "npm exec tool", "FOO=1 npm ci", "sudo npm ci", "npm ci > /tmp/x", "npm ci $HOME", "./npm ci", "npm publish", "npm login", "cargo publish", "gem push x.gem", "mvn deploy", "gradle publish", "npm install -g tool", "npm install tool", "npm ci --global", "npm ci --registry http://x", "npm config set registry http://x", "pip install https://example.com/x.tgz", "pip install -r ../x.txt", "pip install -r /etc/x", "go install example.com/x@latest", "go generate", "npm test"]) expect(canAlwaysAllow(command), command).toBe(false);
   });
 
   /** A package manager that notes each call, and a project whose tests need the first one. */

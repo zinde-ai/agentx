@@ -670,6 +670,8 @@ export interface Run {
   /** Set when the planner chose to build first and test afterwards. Holds the reason. */
   buildFirst?: string;
   /** Set when the plan only changes documentation or comments. Such a run skips the tests and the extra reviews, and records everything else as usual. Holds the reason. */
+  /** The things in the change that looked like a secret, and that the user said are none. Kept by their fingerprints. */
+  secretsAllowed?: string[];
   docsOnly?: string;
   /** What was written before the build, and how it went. */
   firstTests?: FirstTests;

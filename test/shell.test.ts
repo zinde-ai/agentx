@@ -53,8 +53,8 @@ it("also stops a push to a remote that starts with a name of the user's own", as
 });
 
 it("knows the usual names of variables with a secret in them", () => {
-  const secret = ["GH_TOKEN", "TOKEN", "STRIPE_API_KEY", "APIKEY", "DB_PASSWD", "DEPLOY_PAT", "SIGNING_PRIVATE_KEY", "S3_SECRET_KEY", "SSH_PASSPHRASE", "npm_config__authToken", "REGISTRY_CREDENTIALS"];
-  const harmless = ["PATH", "HOME", "KEYBOARD", "TOKENS_PER_RUN", "COMPAT", "GIT_CONFIG_KEY_0", "SSH_AUTH_SOCK", "npm_config_registry"];
+  const secret = ["GH_TOKEN", "TOKEN", "STRIPE_API_KEY", "APIKEY", "DB_PASSWD", "DEPLOY_PAT", "SIGNING_PRIVATE_KEY", "S3_SECRET_KEY", "SSH_PASSPHRASE", "npm_config__authToken", "REGISTRY_CREDENTIALS", "PGPASSWORD", "MYSQL_PWD", "COMPOSER_AUTH", "DOCKER_AUTH_CONFIG", "SENTRY_DSN", "BUNDLE_GITHUB__COM", "MYSECRET"];
+  const harmless = ["PATH", "HOME", "PWD", "OLDPWD", "XDG_CONFIG_DIRS", "KEYBOARD", "TOKENS_PER_RUN", "COMPAT", "GIT_CONFIG_KEY_0", "SSH_AUTH_SOCK", "npm_config_registry"];
   expect([...secret, ...harmless].filter(isSecretVariable)).toEqual(secret);
 });
 
