@@ -3429,7 +3429,12 @@ export class Pipeline {
     ];
     // The user has said something in the meantime, so there is more to do first.
     if (run.messages?.length || nextTask(run.tasks)) return "merge";
-    const answer = await this.askUnlessNews(sha, {
+    // In auto mode, agentx merges by itself when nothing here is for the user to see. Otherwise it says what is.
+    const whyWaits = (await deps.autoMode?.()) === true ? await this.whyAutoModeWaits(problem, setupFiles) : undefined;
+    if (whyWaits && whyWaits.length > 0) sections.unshift({ title: "Auto mode leaves the merge to you, because", items: whyWaits, tone: "bad" });
+    const isAutoMerge = whyWaits?.length === 0;
+    if (isAutoMerge) this.say("Auto mode: merges, because nothing in it needs you");
+    const answer = isAutoMerge ? { id: "merge", text: "", by: "auto mode" } : await this.askUnlessNews(sha, {
       title: problem ? "The merge did not go through. Try again?" : `Merge into ${run.baseBranch}?`,
       // Under the title, because on a small window the list of checks is below what can be seen.
       ...(!problem && checks.length > 0 && passed === checks.length ? { verdict: `✓ ${checks.length === 1 ? "The check" : `All ${checks.length} checks`} passed` } : {}),
@@ -3481,6 +3486,35 @@ export class Pipeline {
     await this.reuse.keepBuild(this.worktree).catch(() => undefined);
     await worktreeCleanup(this.worktree, true, this.say);
     return "merged";
+  }
+
+  /**
+   * In auto mode, what keeps agentx from merging without the user. Nothing in the list means that it may. It is a list of what is critical,
+   * so that the user is only asked about the merge when there is something to look at.
+   */
+  private async whyAutoModeWaits(problem: string | undefined, setupFiles: string[]): Promise<string[]> {
+    const { run, deps, worktree } = this;
+    const reasons: string[] = [];
+    if (problem) reasons.push("The last try to merge did not go through.");
+    // What other people wrote may have shaped the change, and the user approved a plan of theirs, not the text around it.
+    if (run.handover) reasons.push(run.handover.isTool ? `${run.handover.by} handed this over, and the ticket may hold text from other people.` : "The idea came through the shared backlog, so text from other people may have shaped it.");
+    if (setupFiles.length > 0) reasons.push(`It changes how agentx works in this project: ${setupFiles.join(", ")}.`);
+    if (correctionsOf(run).length > 0) reasons.push("A test was corrected, and a correction is a decision for the user.");
+    if ((run.combined ?? []).length > 0) reasons.push(`It was brought together with new commits on ${run.baseBranch}, so it is not quite the change that was tested first.`);
+    if (this.requested.length > 0) reasons.push(`Somebody asked for changes on ${deps.forge?.name ?? "the pull request"} and has not approved since.`);
+    const host = run.gates[hostGate];
+    if (host?.isUnsure) reasons.push(`agentx could not tell if the checks on ${run.pullRequest?.forge ?? "the host"} are done.`);
+    try {
+      // Files that the user always wants to see, from the user's own settings and from the base branch, never from the change.
+      const rules = [await readSettings(run.repoRoot).then(rulesIn), rulesIn((await worktree.read(run.baseSha, configFile)) ?? "{}")];
+      for (const pattern of new Set(rules.flatMap(({ safeguards }) => safeguards?.alwaysAsk ?? []))) {
+        const files = await worktree.matchingSince(run.baseSha, pattern);
+        if (files.length > 0) reasons.push(`Changes to ${pattern} always wait for you: ${files.join(", ")}.`);
+      }
+    } catch (error) {
+      reasons.push(`agentx could not read your safeguards: ${(error as Error).message}`);
+    }
+    return reasons;
   }
 
   /** Asks the user about the merge. Takes the question back when somebody writes on the pull request, when a check there ends that was not done, or when new commits are in the way. */

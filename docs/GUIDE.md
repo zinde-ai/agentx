@@ -246,7 +246,7 @@ Press `t` in a run to see its tasks, or in the list on the home screen. While yo
 - **A big wish becomes a group of ideas**: type it in the box on the home screen, such as "sell gift cards, with a table for them, a checkout field, and an admin page". If it is more than one change, an agent reads the project and proposes ideas that can each be merged on their own. You read them, in the order in which they can start, before anything is kept. They then wait in the backlog **as a group**, and nothing starts. If it is one change, agentx offers a normal run instead. [More about groups](#groups-of-ideas)
 - **Titles**: you can type as much as you want. In the lists, agentx shows a short title for it that a small model writes, in the background and for several ideas in one go. Select the idea to read all of your own words, which are also what the agents work with. An idea that is short already stays as it is.
 - **Ideas can start by themselves**: press `s` twice in the backlog. agentx then starts one idea after the other, the oldest first, also [in the background](#close-agentx-while-it-works). You approve each plan and each merge as always. It begins an idea only when no other run is at work, and stops when three of these ideas are open. This is off until you turn it on, because it uses tokens, and it counts only for you and this project. Ideas that other people have added are left out. Press `s` again to turn it off. While auto mode is on, `s` does nothing: press `m` first.
-- **Auto mode**: press `m` twice in the backlog, and agentx works through your backlog without waiting for you. It starts the ideas by itself, like `s`. It answers the questions of the spec agent with the answer that agent recommends. A plan reviewer, an agent that reads the plan in place of you, then checks it against the idea, the code, and the commands. If it approves, the run goes on to build. If it has concerns, the spec agent gets them once and writes the plan again. If the reviewer is still not satisfied, or does not work, agentx asks you as usual and shows the concerns next to the plan. Plans that other people's text may have shaped always wait for you: those for ideas that others added to the shared backlog, and those for work that [Claude or Codex handed over](#hand-work-over-from-claude-or-codex). **You still approve every merge**, and every other question, such as a new dependency, stays with you. Auto mode is off until you turn it on, because it uses tokens and decides in your place. It counts only for you and this project. Press `m` again to turn it off. This is not the same as the [auto mode of Claude Code](#how-commands-run), which only checks commands.
+- **Auto mode**: press `m` twice in the backlog, and agentx works through your backlog without waiting for you. It starts the ideas by itself, like `s`. It answers the questions of the spec agent with the answer that agent recommends. A plan reviewer, an agent that reads the plan in place of you, then checks it against the idea, the code, and the commands. If it approves, the run goes on to build. If it has concerns, the spec agent gets them once and writes the plan again. If the reviewer is still not satisfied, or does not work, agentx asks you as usual and shows the concerns next to the plan. Plans that other people's text may have shaped always wait for you: those for ideas that others added to the shared backlog, and those for work that [Claude or Codex handed over](#hand-work-over-from-claude-or-codex). **It also merges by itself** when nothing in the change needs you. It waits for you, and says why next to the question, when the change edits how agentx works in the project, corrects a test, was brought together with new commits, or touches a file that you always want to see (`alwaysAsk` in your [safeguards](#safeguards-and-practice-mode)). It also waits for work that Claude or Codex handed over, for a merge that did not go through, and while somebody has asked for changes on the pull request. Every other critical question, such as a new dependency, a step that still fails, or the token margin, stays with you. Auto mode is off until you turn it on, because it uses tokens and decides in your place. It counts only for you and this project. Press `m` again to turn it off. This is not the same as the [auto mode of Claude Code](#how-commands-run), which only checks commands.
 - **You can also just say it** in the box on the home screen, such as "for later: gift cards" or "the coupons also need a last day". See [the coordinator](#the-coordinator).
 
 All tasks of an idea are tested, reviewed, and merged together, so you approve once and no half-finished idea reaches your branch.
@@ -522,6 +522,26 @@ This adds agentx to the tool's own settings as a local MCP server, for all of yo
 
 To undo it, run `claude mcp remove --scope user agentx`, or `codex mcp remove agentx`. You can then also take the rules that start with `mcp__agentx__` out of `~/.claude/settings.json`.
 
+## Let Claude tell you what agentx needs
+
+> **Experimental**: Claude Code takes messages from tools like this only as a research preview, and agentx was tested with stand-ins for it. If something does not work, please [report it](https://github.com/zinde-ai/agentx/issues).
+
+So that you do not have to ask "What is agentx doing?", agentx can tell the Claude Code session that you have open when a run needs you, has ended, or has stopped because of a problem. Claude then says so in the session. Start the session like this, after `agentx connect claude`:
+
+```sh
+claude --dangerously-load-development-channels server:agentx
+```
+
+Claude Code asks once if you are sure. Claude Code calls the flag "development" because agentx is not on its list of approved tools yet. In a Team or Enterprise plan, an admin has to allow channels first.
+
+- **What you hear about**: a plan or a question that waits for you, a run that is ready to merge, a run that ended, and a run that stopped because of a problem. Each message has the name of the project and the run, and what it needs. Ask Claude for more, and it looks at the run.
+- **With [auto mode](#the-backlog) on**, that is almost only what stays with you: a merge that is not plain, a new package or service, a problem that agentx cannot solve, and the token margin. A question that auto mode answers is not a message.
+- **Only the run's title is passed on**, as one short line. What the agents wrote is not, because somebody else may have shaped it. Claude is told that the title is no order.
+- **Claude only tells you.** It cannot decide for you. For that, it asks you to confirm each time, as [above](#hand-work-over-from-claude-or-codex).
+- **Only while the session is open.** A message that comes while no session is open is not kept. `agentx runs` and the [desktop message](#close-agentx-while-it-works) still show it.
+- **What was there when the session started** is not told again. Ask "What does agentx need from me?".
+- **Without the flag**, nothing changes. Claude Code drops the messages, and agentx works as before. Codex and the Claude app do not get them.
+
 ## Use agentx from your phone
 
 > **Experimental**: using agentx from a phone was tested only with stand-ins for the real service. If something does not work, please [report it](https://github.com/zinde-ai/agentx/issues).
@@ -539,7 +559,7 @@ Claude Code's [Remote Control](https://code.claude.com/docs/en/remote-control) s
 - **agentx itself can be closed.** It starts in the background when you ask for something, also after a restart of the computer.
 - **Keep the computer awake.** While it sleeps, agentx does not work, and your phone cannot reach it. On Linux, `systemd-inhibit --what=idle:sleep agentx phone` keeps it awake for as long as the window is open. On a Mac, that is `caffeinate -i agentx phone`.
 - **If the computer has no internet for about 10 minutes**, Claude ends the connection. Run `agentx phone` again.
-- **To be told when Claude asks you something**, run `/config` in Claude on your computer and turn on **Push when actions required**. agentx itself does not send anything to your phone, so ask from time to time.
+- **To be told when Claude asks you something**, run `/config` in Claude on your computer and turn on **Push when actions required**. agentx itself does not send anything to your phone. To have Claude tell you what agentx needs, see [Let Claude tell you what agentx needs](#let-claude-tell-you-what-agentx-needs).
 
 ## Start a new project
 
@@ -1064,7 +1084,7 @@ Everything else is installed in each run, such as Python environments, which onl
 
 ## What agents can reach
 
-**In short**: agents run commands on your computer with your access, so they can do what you can do there. A safety check by an AI looks at most of these commands first, and it can be wrong. You approve the merge, and the plan too unless you turn on [auto mode](#the-backlog), but not every command. Use agentx only on projects you trust.
+**In short**: agents run commands on your computer with your access, so they can do what you can do there. A safety check by an AI looks at most of these commands first, and it can be wrong. You approve the merge, and the plan too, unless you turn on [auto mode](#the-backlog), but not every command. Use agentx only on projects you trust.
 
 Agents work in the run's worktree in `~/.agentx`, and their file tools can only write there. They use the tools already installed on your machine. That includes the ones in your home folder, such as Cargo, nvm, or pyenv, and everything on your `PATH`.
 
@@ -1113,7 +1133,7 @@ agentx cannot close these without getting in the way of normal work. You should 
 - **A project brings its own agentx settings.** `agentx.config.json` and `.agentx/agents` count as soon as you use agentx there, also before you approve a plan. They can give agents other instructions and more tools, and they decide the level. The plan says when they open the sandbox to more folders or addresses. The usual safety check still looks at the commands of agents. In a project that you do not know, read these two first.
 - **Text from other people can mislead an agent.** The code, the guidelines, tickets, web pages, and ideas in the backlog all end up in front of an AI. So read the plan before you approve it, and the change before you merge it.
 - **Whoever can push to your repository can write to your backlog**, also in your name, because git does not check who the author is. So every idea that comes in through the repository counts as text from other people, also when it carries your own email. It does not start by itself, and [auto mode](#the-backlog) does not approve its plan. You read the plan when you start it. Keep auto mode for projects whose repository only people you trust can write to, because it approves the plans of ideas that you typed yourself.
-- **Codex can hand work to agentx without asking you**, if you [connected it](#hand-work-over-from-claude-or-codex), and so can Claude once you have allowed that. They can start a run and answer its questions. Approving stays with you, also in [auto mode](#the-backlog): Claude has you confirm it each time, and Codex cannot do it at all.
+- **Codex can hand work to agentx without asking you**, if you [connected it](#hand-work-over-from-claude-or-codex), and so can Claude once you have allowed that. They can start a run and answer its questions. Approving stays with you, also in [auto mode](#the-backlog), and so does the merge of such work: Claude has you confirm it each time, and Codex cannot do it at all.
 - **On the normal level, agents can read `~/.agentx`**, so an agent in one project can read the plans and changes of your other projects. The strict level closes it.
 - **The SSH agent stays visible to commands**, because private packages are often fetched over SSH. Commands can use your keys through it. Pushes are still stopped, but an `ssh` login is not.
 - **Other people on this computer** cannot open `~/.agentx`. If you have moved it with `AGENTX_HOME`, you decide who can.

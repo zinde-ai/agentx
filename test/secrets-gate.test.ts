@@ -33,6 +33,22 @@ describe("a change that looks like it holds a secret", () => {
     expect(asked[0]).not.toContain(token);
   });
 
+  it("is still asked in auto mode, where the plan and the merge need nobody", async () => {
+    const provider = new ScriptedProvider({
+      spec: [() => ({ spec: docsSpec, docsOnly: "Only the README changes." })],
+      builder: [({ cwd }) => (write(cwd, { "README.md": `Use ${token} to log in.\n` }), buildReport)],
+      reviewer: [() => met],
+    });
+    const sample = sampleRepo();
+    const forge = new FakeForge(sample.origin);
+    const host = new ScriptedHost({ [title]: "push", "Build this?": () => { throw new Error("The user was asked"); }, "Merge into": () => { throw new Error("The user was asked"); } });
+    const { pipeline, run } = await pipelineFor(sample, { provider, forge, host, autoMode: true });
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(host.decisions.map((decision) => decision.title)).toEqual([title]);
+    expect(run.stage).toBe("merged");
+  });
+
   it("sends the work back to the builder when the user asks for that", async () => {
     const provider = new ScriptedProvider({
       spec: [() => ({ spec: docsSpec, docsOnly: "Only the README changes." })],

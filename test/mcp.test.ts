@@ -18,8 +18,8 @@ import { git, questionsFor, questionsForAll, sampleRepo, ScriptedProvider, spec,
 const until = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
 
 /** One project, the tools as Claude gets them, and an agentx that can be open beside them. */
-async function sampleWith(options: { provider?: ScriptedProvider; problem?: string; patience?: number; client?: string; asksFirst?: boolean; wake?: () => Promise<string | undefined> } = {}) {
-  const { provider = new ScriptedProvider(), problem, patience = 300, client: name = "claude-code", asksFirst = true, wake } = options;
+async function sampleWith(options: { provider?: ScriptedProvider; problem?: string; patience?: number; client?: string; asksFirst?: boolean; tellEvery?: number; legacy?: boolean; wake?: () => Promise<string | undefined> } = {}) {
+  const { provider = new ScriptedProvider(), problem, patience = 300, client: name = "claude-code", asksFirst = true, tellEvery = 0, legacy = false, wake } = options;
   const sample = sampleRepo();
   const { home, repo } = sample;
   const newProjects = () =>
@@ -57,18 +57,40 @@ async function sampleWith(options: { provider?: ScriptedProvider; problem?: stri
     return seen.current().projects;
   };
   const [ours, theirs] = InMemoryTransport.createLinkedPair();
-  serveStdio(() => handoverServer({ version: "1.0.0", home, store, projects, list: seen, asksFirst: async () => asksFirst, patience, ...(wake && { wake }) }), { transport: ours });
+  serveStdio(() => handoverServer({ version: "1.0.0", home, store, projects, list: seen, asksFirst: async () => asksFirst, patience, tellEvery, ...(wake && { wake }) }), { transport: ours });
+  const pushed: { content: string; meta: Record<string, string> }[] = [];
+  // Claude Code still opens a session the way that 2025 servers know, and only then takes pushed messages.
+  const answers = new Map<number, { content: { text: string }[]; isError?: boolean }>();
+  let opening: { capabilities?: Record<string, unknown>; instructions?: string } = {};
   const client = new Client({ name, version: "1" });
-  await client.connect(theirs);
+  if (legacy) {
+    theirs.onmessage = (message) => {
+      if ("method" in message && message.method === "notifications/claude/channel") pushed.push(message.params as (typeof pushed)[number]);
+      if ("result" in message && message.id === 1) opening = message.result as typeof opening;
+      else if ("result" in message) answers.set(message.id as number, message.result as { content: { text: string }[]; isError?: boolean });
+    };
+    await theirs.start();
+    await theirs.send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name, version: "1" } } });
+    await until(() => expect(opening.capabilities).toBeDefined());
+    await theirs.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  } else await client.connect(theirs);
+  let nextId = 2;
   const call = async (tool: string, args: Record<string, unknown> = {}) => {
-    const { content, isError = false } = await client.callTool({ name: tool, arguments: args });
+    let answer: { content: unknown; isError?: boolean };
+    if (legacy) {
+      const id = nextId++;
+      await theirs.send({ jsonrpc: "2.0", id, method: "tools/call", params: { name: tool, arguments: args } });
+      await until(() => expect(answers.has(id)).toBe(true));
+      answer = answers.get(id)!;
+    } else answer = await client.callTool({ name: tool, arguments: args });
+    const { content, isError = false } = answer;
     return { text: (content as { text: string }[]).map(({ text }) => text).join("\n"), isError };
   };
   const start = async (args: Record<string, unknown> = {}) => {
     const { text } = await call("start_run", { project: repo, idea: "Add multiply to math", ...args });
     return { id: /The run is ([a-z0-9-]+)\./.exec(text)![1]!, text };
   };
-  return { ...sample, provider, store, client, call, start, openAgentx, newProjects };
+  return { ...sample, provider, store, client, pushed, opening: () => opening, call, start, openAgentx, newProjects };
 }
 
 const question = (text: string, options: string[]): SpecQuestion => ({ text, options, why: "it is simpler" });
@@ -83,6 +105,32 @@ it("says at the start that only the user decides", async () => {
   expect(tools.map(({ name }) => name)).toEqual(["start_run", "check_runs", "answer_question", "decide", "manage_run", "check_setup", "change_setup"]);
   expect(client.getInstructions()!.slice(0, 240)).toContain("never decide for them");
   expect(tools.find(({ name }) => name === "decide")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+});
+
+it("pushes into Claude's session when a run waits for the user", async () => {
+  const { openAgentx, start, repo, pushed, opening } = await sampleWith({ patience: 20_000, tellEvery: 40, legacy: true });
+  expect(opening().capabilities!.experimental).toHaveProperty("claude/channel");
+  expect(opening().instructions).toContain("kind=");
+  const { app, close } = openAgentx();
+  await app.open(repo);
+  const { id } = await start();
+  await until(() => expect(pushed).toHaveLength(1));
+  expect(pushed[0]).toEqual({ content: "repo: Add a multiply function. Plan ready for you.", meta: { run: id, kind: "waits" } });
+  // It is told once.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(pushed).toHaveLength(1);
+  await close();
+});
+
+it("does not push into the session of another tool", async () => {
+  const { openAgentx, start, repo, pushed } = await sampleWith({ patience: 20_000, tellEvery: 40, legacy: true, client: "codex-mcp-client" });
+  const { app, close, runs } = openAgentx();
+  await app.open(repo);
+  await start();
+  await until(() => expect(runs()[0]?.decision?.title).toBe("Build this?"));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(pushed).toEqual([]);
+  await close();
 });
 
 it("starts a run in an open agentx, as far as the plan", async () => {
