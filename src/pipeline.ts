@@ -1105,7 +1105,12 @@ export class Pipeline {
     const { run, deps } = this;
     if (!(await deps.autoMode?.())) return undefined;
     // What other people wrote may have shaped the plan, so the user reads it. That includes work from a tool, which can pass on a ticket.
-    if (run.handover) return undefined;
+    if (run.handover) {
+      const why = run.handover.isTool ? `${run.handover.by} handed this work over, and the ticket may hold text from other people.` : "The idea came through the shared backlog, so text from other people may have shaped it.";
+      notes.push(`Auto mode leaves this plan to you. ${why}`);
+      this.say("Auto mode leaves the plan to you, because the work was handed over and may hold text from other people");
+      return undefined;
+    }
     // The setup command runs with the user's normal access, before any safety check. An AI that has read the same text is not enough for that.
     const { setup } = this.commands();
     if (setup && !canAlwaysAllow(setup)) {

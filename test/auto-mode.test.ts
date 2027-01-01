@@ -140,6 +140,8 @@ describe("auto mode", () => {
     await pipeline.start();
     expect(provider.count("plan-reviewer")).toBe(0);
     expect(host.decisions.map(({ title }) => title)).toContain("Build this?");
+    // The user is told why auto mode did not approve it.
+    expect(JSON.stringify(host.decisions.find(({ title }) => title === "Build this?")!.plan)).toContain("Auto mode leaves this plan to you");
   });
 });
 
