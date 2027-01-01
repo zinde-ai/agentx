@@ -37,7 +37,7 @@ import { currentStep, gatesOf, reviewReports, stepOf, type OwnStep, type Step } 
 import { Stopwatch } from "./stopwatch.js";
 import type { RunStore } from "./store.js";
 import { builtText, changeTasks, isPlanning, isSplit, keepTasks, nextTask, readyTasks, renewTasks, tasksFor, taskText, withTasks, type TaskChange } from "./tasks.js";
-import { giveTitle, type Title } from "./titles.js";
+import { cleanTitle, giveTitle, keepName, type Title } from "./titles.js";
 import {
   addUsage,
   subtractUsage,
@@ -919,7 +919,7 @@ export class Pipeline {
       run.sessions.spec = session;
     }
     if (output.spec) {
-      run.spec = withTasks(output.spec);
+      run.spec = withTasks({ ...output.spec, title: keepName(cleanTitle(output.spec.title), run.idea) ?? output.spec.title });
       if (output.noNewTest) run.noNewTest = output.noNewTest;
       else delete run.noNewTest;
       if (output.buildFirst) run.buildFirst = output.buildFirst;

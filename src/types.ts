@@ -33,7 +33,7 @@ export const taskSchema = z.object({
 export type Task = z.infer<typeof taskSchema>;
 
 export const specSchema = z.object({
-  title: z.string().describe("Short imperative title of at most 8 words that says what changes, usable as a pull request title. Not the user's sentence."),
+  title: z.string().describe("Short imperative title of at most 8 words that says what changes, usable as a pull request title. Not the user's sentence. Keep the name or number of the ticket or task that the idea starts with, such as T298."),
   category: z.string().describe("The folder that this work belongs in, in one or two words, such as reports"),
   summary: z.string().describe("What will change and why, in plain words for someone who will not read the code"),
   criteria: z

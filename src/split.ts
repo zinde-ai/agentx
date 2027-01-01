@@ -4,7 +4,7 @@ import { readAgentFile } from "./agent-file.js";
 import { mostParts, type Part } from "./groups.js";
 import { modelFor } from "./models/names.js";
 import type { AgentTask, CliName } from "./models/provider.js";
-import { cleanTitle } from "./titles.js";
+import { cleanTitle, keepName } from "./titles.js";
 
 export const splitSchema = z.object({
   title: z.string().describe("What the whole intent is, in at most 7 words"),
@@ -45,7 +45,7 @@ export function partsFrom({ title, parts }: Split, most = mostParts): { title: s
   return {
     title: cleanTitle(title) ?? cleanTitle(kept[0]!.name) ?? "Split idea",
     parts: kept.map(({ name, idea, after }, place) => ({
-      title: cleanTitle(name) ?? cleanTitle(idea) ?? `Part ${place + 1}`,
+      title: keepName(cleanTitle(name), idea) ?? cleanTitle(idea) ?? `Part ${place + 1}`,
       idea,
       after: [...new Set(after.map(placeOf))].filter((at) => at >= 0 && at < place).sort((a, b) => a - b),
     })),
