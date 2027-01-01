@@ -9,7 +9,7 @@ import { mostProjects } from "./across.js";
 import { labelsOf, type Projects, type ProjectView } from "./projects.js";
 import { partsFrom } from "./split.js";
 import type { RunStore } from "./store.js";
-import { cleanTitle, titleRules } from "./titles.js";
+import { cleanTitle, keepName, titleRules } from "./titles.js";
 import { isFinished, titleOf } from "./types.js";
 import { statusOf } from "./ui/format.js";
 import type { RunView, Workspace } from "./workspace.js";
@@ -140,7 +140,7 @@ export function placesIn({ text, title: proposed, items, to }: Understood, asked
   });
   const isSame = (a: Place, b: Place) =>
     a.path === b.path && a.run?.id === b.run?.id && (a.as === "later") === (b.as === "later") && (a.also ?? []).map(({ path }) => path).join() === (b.also ?? []).map(({ path }) => path).join();
-  const title = cleanTitle(proposed);
+  const title = keepName(cleanTitle(proposed), text);
   return { text: text.trim() || asked, ...(title && { title }), to: places.filter((place, index) => places.findIndex((other) => isSame(place, other)) === index).slice(0, mostPlaces) };
 }
 

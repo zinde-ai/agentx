@@ -21,7 +21,7 @@ import { labelsOf, type Projects, type ProjectView } from "./projects.js";
 import { searchRuns } from "./search.js";
 import { everybodyReads, propose, setupHelp, setupText, type OwnChange } from "./setup-change.js";
 import type { PassedAnswer, PlanChoice, RunStore } from "./store.js";
-import { cleanTitle } from "./titles.js";
+import { cleanTitle, keepName } from "./titles.js";
 import { isFinished, runSizes, titleOf, UserError, type Run } from "./types.js";
 import { resultOf, standsBy, statusOf } from "./ui/format.js";
 import { isGoingOn, newId, type RunView } from "./workspace.js";
@@ -226,7 +226,7 @@ export function handoverServer({ version, home, store, projects, list, wake, ask
       inputSchema: z.object({
         project: z.string().min(1).describe(`${projectHelp}. Usually the project you work in`),
         idea: z.string().trim().min(1).max(300).describe("What the user wants to have, in one sentence"),
-        title: z.string().max(200).optional().describe("A short title that says what will be different, in at most 7 words. The user finds the run by it"),
+        title: z.string().max(200).optional().describe("A short title that says what will be different, in at most 7 words. The user finds the run by it. Keep the name or number of the ticket, such as T298, in it"),
         later: z.boolean().optional().describe("True only keeps the idea in the backlog. Nothing starts until the user wants it"),
         group: z
           .string()
@@ -257,7 +257,7 @@ export function handoverServer({ version, home, store, projects, list, wake, ask
       if ((groupName !== undefined || after.length > 0) && !later) throw new UserError("A group is for ideas that are kept in the backlog. Set `later` to true.");
       if (after.length > 0 && groupName === undefined) throw new UserError("`after` needs the `group` that the ideas belong to.");
       const handover = { by: callerOf(context), isTool: true as const, ...(source && { source }), ...(spec?.trim() && { spec }) };
-      const title = cleanTitle(proposed ?? "");
+      const title = keepName(cleanTitle(proposed ?? ""), idea);
       if (later) {
         const kept = newRun({ title, id: newId(oneLine(idea)), idea: oneLine(idea), repoRoot, baseBranch: "", home, handover });
         const known = groupName === undefined ? [] : await store.list(repoRoot);

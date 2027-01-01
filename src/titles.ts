@@ -29,6 +29,18 @@ export function cleanTitle(text: string): string | undefined {
   return title.length > 80 ? `${title.slice(0, 79).trimEnd()}…` : title || undefined;
 }
 
+/** How a text names the task or ticket that it is about, at its start: T298, SHOP-42, #12, or the number of a list such as "3.". */
+const reference = /^[\s\[(]*(#\d+|[A-Z][A-Z0-9]{0,9}-\d+|[A-Z]\d{2,}|\d+[.)])(?![\w-])/;
+
+/** The title, with the name or number of the task that the text starts with. The title that a model wrote often leaves it out. */
+export function keepName(title: string | undefined, text: string): string | undefined {
+  const [, name] = reference.exec(text) ?? [];
+  if (!title || !name) return title;
+  const bare = name.replace(/[.)]$/, "");
+  if (title.toLowerCase().includes(bare.toLowerCase())) return title;
+  return cleanTitle(/^\d/.test(name) ? `${name.replace(/\)$/, ".")} ${title}` : `${name}: ${title}`);
+}
+
 const file = readAgentFile(readFileSync(new URL("../agents/fixed/titles.md", import.meta.url), "utf8"));
 const settings = z.strictObject({ model: z.string(), effort: z.enum(["low", "medium", "high"]) }).parse(file.settings);
 /** What makes a good title. The coordinator, which names the work that it passes on, is told the same. */
@@ -61,7 +73,7 @@ export async function writeTitles(texts: string[], { config, provider, cwd, sign
   );
   const share = shareOf(usage, texts.length);
   return texts.map((_, index) => {
-    const title = cleanTitle(output.titles.find(({ number }) => number === index + 1)?.title ?? "");
+    const title = keepName(cleanTitle(output.titles.find(({ number }) => number === index + 1)?.title ?? ""), texts[index]!);
     return title ? { title, usage: share, session } : undefined;
   });
 }
