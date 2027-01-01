@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { RootBacklog } from "../src/across.js";
 import { newRun } from "../src/pipeline.js";
 import { findRepositories } from "../src/project.js";
-import { Projects } from "../src/projects.js";
+import { isTrustingHandover, Projects } from "../src/projects.js";
 import { RunStore } from "../src/store.js";
 import { App } from "../src/ui/app.js";
 import { Mouse, MouseContext } from "../src/ui/mouse.js";
@@ -436,4 +436,23 @@ it("has no backlog of the root when agentx was started in a project", async () =
   await all.refresh();
   expect(all.current().across).toBeUndefined();
   await expect(all.keepAcross("Something", [shop.repo, join(shop.repo, "..", "recipes")])).rejects.toThrow("Start agentx there");
+});
+
+it("keeps auto mode and the trust in handed-over work apart for each project, and takes the trust back with auto mode", async () => {
+  const { shop, recipes, projects, home } = twoProjects();
+  const all = projects();
+  await all.open(shop.repo);
+  await all.open(recipes.repo);
+  await all.setAutoMode(shop.repo, true);
+  await all.setAutoMode(recipes.repo, true);
+  await all.setTrustsHandover(shop.repo, true);
+  await all.refresh();
+  expect([all.autoMode(shop.repo), all.autoMode(recipes.repo)]).toEqual([true, true]);
+  expect([all.trustsHandover(shop.repo), all.trustsHandover(recipes.repo)]).toEqual([true, false]);
+  await all.setAutoMode(shop.repo, false);
+  await all.refresh();
+  expect([all.autoMode(shop.repo), all.autoMode(recipes.repo), all.trustsHandover(shop.repo)]).toEqual([false, true, false]);
+  await all.setAutoMode(shop.repo, true);
+  expect(all.trustsHandover(shop.repo)).toBe(false);
+  expect(await isTrustingHandover(home, shop.repo)).toBe(false);
 });

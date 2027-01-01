@@ -24,6 +24,8 @@ export interface OpenProject {
   startsIdeas: boolean;
   /** Whether agentx also answers the plan's questions, reviews the plan, and approves it in place of the user. */
   autoMode: boolean;
+  /** Whether auto mode also acts on work that the user's own tools, such as Claude, handed over. */
+  trustsHandover: boolean;
   workspace: Workspace;
   questions: Questions;
 }
@@ -67,6 +69,18 @@ interface Known {
   startsIdeas?: true;
   /** Set when the user wants agentx to review and approve plans, and to start ideas, without them. Kept here for the same reason. */
   autoMode?: true;
+  /** Set when auto mode may also act on work that Claude or Codex handed over. Only counts together with `autoMode`. */
+  trustsHandover?: true;
+}
+
+/** Sets the switches of one project. A switch that is off is left out of the file, not written as false. */
+function withFlags(one: Known, flags: Partial<Pick<Known, "startsIdeas" | "autoMode" | "trustsHandover">>): Known {
+  const next: Known = { ...one };
+  for (const [name, value] of Object.entries(flags) as [keyof typeof flags, true | undefined][]) {
+    if (value) next[name] = value;
+    else delete next[name];
+  }
+  return next;
 }
 
 /** Whether the user has turned on auto mode for a project. Read from the disk, so that a run sees a change that was made in another window. */
@@ -74,6 +88,16 @@ export async function isAutoMode(home: string, path: string): Promise<boolean> {
   try {
     const known = JSON.parse(await readFile(join(home, "projects.json"), "utf8")) as Known[];
     return known.some((one) => one.path === path && one.autoMode === true);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether auto mode is on for a project, and the user has said that it may also act on work that their tools handed over. */
+export async function isTrustingHandover(home: string, path: string): Promise<boolean> {
+  try {
+    const known = JSON.parse(await readFile(join(home, "projects.json"), "utf8")) as Known[];
+    return known.some((one) => one.path === path && one.autoMode === true && one.trustsHandover === true);
   } catch {
     return false;
   }
@@ -192,7 +216,7 @@ export class Projects {
   async startIdeas(path: string, startsIdeas: boolean): Promise<void> {
     const project = this.opened.get(path);
     if (project) project.startsIdeas = startsIdeas || this.autoMode(path);
-    await this.change((known) => known.map(({ startsIdeas: _, ...one }) => (one.path === path && startsIdeas ? { ...one, startsIdeas } : one)));
+    await this.change((known) => known.map((one) => (one.path === path ? withFlags(one, { startsIdeas: startsIdeas || undefined }) : one)));
     // The list may have been read just before.
     if (project) project.startsIdeas = this.startsIdeas(path);
   }
@@ -204,15 +228,27 @@ export class Projects {
       project.autoMode = autoMode;
       project.startsIdeas = autoMode || this.startsIdeas(path);
     }
-    await this.change((known) => known.map(({ autoMode: _, ...one }) => (one.path === path && autoMode ? { ...one, autoMode } : one)));
+    // Turning auto mode off also takes back the trust in handed-over work, so that turning it on again starts from the careful way.
+    await this.change((known) => known.map((one) => (one.path === path ? withFlags(one, { autoMode: autoMode || undefined, ...(!autoMode && { trustsHandover: undefined }) }) : one)));
     // The list may have been read just before.
     if (project) {
       project.autoMode = autoMode;
+      project.trustsHandover = this.trustsHandover(path);
       project.startsIdeas = this.startsIdeas(path);
     }
   }
 
+  /** Remembers whether auto mode also acts on work that the user's tools handed over. */
+  async setTrustsHandover(path: string, trustsHandover: boolean): Promise<void> {
+    const project = this.opened.get(path);
+    if (project) project.trustsHandover = trustsHandover;
+    await this.change((known) => known.map((one) => (one.path === path ? withFlags(one, { trustsHandover: trustsHandover || undefined }) : one)));
+    if (project) project.trustsHandover = this.trustsHandover(path);
+  }
+
   autoMode = (path: string) => this.known.some((one) => one.path === path && one.autoMode);
+
+  trustsHandover = (path: string) => this.known.some((one) => one.path === path && one.autoMode && one.trustsHandover);
 
   /** Ideas also start by themselves in auto mode, because there is nobody to start them. */
   startsIdeas = (path: string) => this.known.some((one) => one.path === path && (one.startsIdeas || one.autoMode));
@@ -276,12 +312,13 @@ export class Projects {
 
   private async connect(path: string): Promise<OpenProject> {
     const { connect, store } = this.options;
-    const project: OpenProject = { path, name: nameOf(path), isNew: await isUnstarted(path), isFirstTime: false, hiddenHints: [], startsIdeas: false, autoMode: false, ...connect(path) };
+    const project: OpenProject = { path, name: nameOf(path), isNew: await isUnstarted(path), isFirstTime: false, hiddenHints: [], startsIdeas: false, autoMode: false, trustsHandover: false, ...connect(path) };
     await Promise.all([project.workspace.refresh(), project.questions.load()]);
     const isSetUp = await access(join(path, configFile)).then(() => true, () => false);
     const saved = (await this.read()).find((one) => one.path === path);
     project.startsIdeas = (saved?.startsIdeas ?? false) || (saved?.autoMode ?? false);
     project.autoMode = saved?.autoMode ?? false;
+    project.trustsHandover = (saved?.autoMode && saved.trustsHandover) ?? false;
     project.hiddenHints = [...(saved?.hiddenHints ?? []), ...(saved?.sawSetup ? [hintFor.setup] : [])];
     // In an empty folder there is nothing to ask about yet.
     project.isFirstTime = !isSetUp && !project.isNew && project.workspace.current().runs.length === 0 && !saved?.sawSetup;
@@ -306,6 +343,7 @@ export class Projects {
       for (const project of this.opened.values()) {
         project.startsIdeas = this.startsIdeas(project.path);
         project.autoMode = this.autoMode(project.path);
+        project.trustsHandover = this.trustsHandover(project.path);
       }
     }
     // Others may have added to it by hand.

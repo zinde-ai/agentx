@@ -38,10 +38,13 @@ interface BacklogScreenProps {
   startsIdeas: boolean;
   /** Whether auto mode is on: ideas start by themselves, and plans are reviewed and approved by agentx. */
   autoMode: boolean;
+  /** Whether auto mode also acts on work that Claude or Codex handed over. */
+  trustsHandover: boolean;
   /** Why that did not work the last time. */
   startProblem?: string;
   onStartIdeas(isOn: boolean): void;
   onAutoMode(isOn: boolean): void;
+  onTrustsHandover(isOn: boolean): void;
   /** Asks the user where their ideas are kept. */
   onWhere(): void;
   /** Asks to delete an idea that has not started. */
@@ -99,12 +102,12 @@ export function backlogOf(runs: RunView[]): Entry[] {
 }
 
 /** Every idea that is not finished, with the tasks it is built in. */
-export function BacklogScreen({ runs, shared, above, width, height, selected, onSelect, onOpen, onToggle, onChange, onKeep, onReword, startsIdeas, autoMode, startProblem, onStartIdeas, onAutoMode, onWhere, onDelete, onBack }: BacklogScreenProps) {
+export function BacklogScreen({ runs, shared, above, width, height, selected, onSelect, onOpen, onToggle, onChange, onKeep, onReword, startsIdeas, autoMode, trustsHandover, startProblem, onStartIdeas, onAutoMode, onTrustsHandover, onWhere, onDelete, onBack }: BacklogScreenProps) {
   const [typing, setTyping] = useState<Typing>();
   /** The task that goes away with the next x. */
   const [removing, setRemoving] = useState<string>();
   /** Set until the user has pressed s once more, because it uses their plan. */
-  const [turningOn, setTurningOn] = useState<false | "ideas" | "auto">(false);
+  const [turningOn, setTurningOn] = useState<false | "ideas" | "auto" | "trust">(false);
   const rows = useMemo(() => backlogOf([...runs, ...(shared?.others ?? [])]), [runs, shared?.others]);
   const index = Math.max(0, rows.findIndex(({ key }) => key === selected));
   const current = rows[index];
@@ -152,6 +155,12 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
     setTurningOn(false);
     onAutoMode(!autoMode);
   };
+  const switchTrust = () => {
+    if (!autoMode) return;
+    if (!trustsHandover && turningOn !== "trust") return setTurningOn("trust");
+    setTurningOn(false);
+    onTrustsHandover(!trustsHandover);
+  };
   const next = startsIdeas ? nextIdea(runs, shared?.others)?.id : undefined;
   const move = (by: -1 | 1) => canChange && onChange(id, { do: "move", id: view.task.id, by });
   const add = () => canAdd && setTyping({ what: "task", id });
@@ -165,6 +174,7 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
       if (key.ctrl) return;
       if (input === "s") return startIdeas();
       if (input === "m") return switchAutoMode();
+      if (input === "c" && autoMode) return switchTrust();
       if (input === "w" && shared?.isUndecided) return onWhere();
       if (turningOn) setTurningOn(false);
       if (input === "n") return setTyping({ what: "idea" });
@@ -235,6 +245,7 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
         { key: "n", does: "idea for later", act: () => setTyping({ what: "idea" }) },
         ...(autoMode ? [] : [{ key: "s", does: startsIdeas ? "stop starting ideas" : "start ideas by itself", act: startIdeas }]),
         { key: "m", does: autoMode ? "stop auto mode" : "auto mode", act: switchAutoMode },
+        ...(autoMode ? [{ key: "c", does: trustsHandover ? "stop trusting Claude's work" : "trust Claude's work", act: switchTrust }] : []),
         ...(shared?.isUndecided ? [{ key: "w", does: "where to keep ideas", act: onWhere }] : []),
         { key: "esc", does: "back", act: onBack },
       ];
@@ -253,7 +264,7 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
           : autoMode && startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : autoMode
-              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan, and a plain change merges by itself. ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
+              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan, and a plain change merges by itself.${trustsHandover ? " It also acts on work from Claude." : " Work from Claude waits for you (c)."} ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
           : startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : `Your ideas start by themselves, one after the other. ${next ? "The next one starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`}
@@ -294,6 +305,8 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
       </Box>
       {turningOn === "auto" ? (
         <Text color={look.you}>◆ Press m again for auto mode. agentx starts your ideas by itself, answers the plan's questions with its own recommendation, and approves each plan after a plan reviewer has read it, and merges a change when nothing in it needs you. You are asked about what is critical. This uses tokens.</Text>
+      ) : turningOn === "trust" ? (
+        <Text color={look.you}>◆ Press c again, and auto mode also acts on work that Claude or Codex hand over. If Claude says it is your own idea, a plan reviewer approves it. If it is from a ticket, you approve the plan once. Then agentx merges by itself when nothing needs you.</Text>
       ) : turningOn ? (
         <Text color={look.you}>◆ Press s again, and agentx starts your ideas by itself, the oldest first. It plans up to {mostAutoStarted}, and you approve each plan. This uses tokens.</Text>
       ) : removing && removing === current?.key ? (

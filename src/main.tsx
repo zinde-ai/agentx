@@ -29,7 +29,7 @@ import { outcomesDetails, outcomesLine, outcomesOf } from "./outcomes.js";
 import { Pipeline } from "./pipeline.js";
 import { afterClosing, Updates, updateModes, type UpdateMode } from "./update.js";
 import { findProject, projectAt, startProject } from "./project.js";
-import { isAutoMode, Projects } from "./projects.js";
+import { isAutoMode, isTrustingHandover, Projects } from "./projects.js";
 import { Questions } from "./question.js";
 import { searchRuns } from "./search.js";
 import { CommandRunner, sandboxPolicy, stopSandbox } from "./shell.js";
@@ -422,6 +422,7 @@ function connectProject(repoRoot: string, store: RunStore, base?: string) {
         host,
         signal,
         autoMode: () => isAutoMode(agentxHome(), repoRoot),
+        trustsHandover: () => isTrustingHandover(agentxHome(), repoRoot),
       });
     },
     follow: async (run) => {

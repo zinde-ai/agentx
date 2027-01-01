@@ -750,6 +750,8 @@ export interface Handover {
   by: string;
   /** Set for a tool that the user works with. Not there for somebody else who shares the backlog. */
   isTool?: true;
+  /** Where the tool says the work came from: what the user said themselves ("own"), or a ticket, issue or pull request ("ticket"). Not said counts as a ticket. */
+  source?: "own" | "ticket";
   /** Everything that the tool knows about the work. It can hold text that other people wrote. */
   spec?: string;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isAutoMode } from "../src/projects.js";
+import { whatHappensNext } from "../src/mcp.js";
+import { isAutoMode, isTrustingHandover } from "../src/projects.js";
 import { pipelineFor, sampleFiles, sampleRepo, ScriptedHost, ScriptedProvider, spec } from "./helpers.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -140,6 +141,57 @@ describe("auto mode", () => {
     await pipeline.start();
     expect(provider.count("plan-reviewer")).toBe(0);
     expect(host.decisions.map(({ title }) => title)).toContain("Build this?");
+    // The user is told why auto mode did not approve it.
+    expect(JSON.stringify(host.decisions.find(({ title }) => title === "Build this?")!.plan)).toContain("Auto mode leaves this plan to you");
+  });
+});
+
+describe("auto mode with work that a tool of the user handed over", () => {
+  it("approves and merges the user's own idea from Claude, when the user allows it", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => approves] });
+    const host = new ScriptedHost({});
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true, trustsHandover: true });
+    run.handover = { by: "Claude", isTool: true, source: "own" };
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(run.stage).toBe("merged");
+    expect(provider.count("plan-reviewer")).toBe(1);
+    expect(host.decisions.map(({ title }) => title)).not.toContain("Build this?");
+  });
+
+  it.each([["a ticket", "ticket" as const], ["a source that was not said", undefined]])("has the user approve the plan once for %s, and then merges", async (_, source) => {
+    const provider = new ScriptedProvider();
+    const host = new ScriptedHost({ "Build this?": "approve" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true, trustsHandover: true });
+    run.handover = { by: "Claude", isTool: true, ...(source && { source }), spec: "The text of a ticket" };
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(run.stage).toBe("merged");
+    expect(provider.count("plan-reviewer")).toBe(0);
+    const titles = host.decisions.map(({ title }) => title);
+    expect(titles).toContain("Build this?");
+    expect(titles.some((title) => title.startsWith("Merge into"))).toBe(false);
+    expect(JSON.stringify(host.decisions.find(({ title }) => title === "Build this?")!.plan)).toContain("After you approve the plan");
+  });
+
+  it("still leaves the work of the shared backlog to the user, also when tools are trusted", async () => {
+    const provider = new ScriptedProvider();
+    const host = new ScriptedHost({ "Build this?": "approve", "Merge into main?": "leave" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true, trustsHandover: true });
+    run.handover = { by: "Alex" };
+    await pipeline.start();
+    expect(provider.count("plan-reviewer")).toBe(0);
+    expect(host.decisions.map(({ title }) => title)).toEqual(expect.arrayContaining(["Build this?", "Merge into main?"]));
+  });
+
+  it("does not trust a tool when the user has not allowed it, even with source own", async () => {
+    const provider = new ScriptedProvider();
+    const host = new ScriptedHost({ "Build this?": "cancel" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true, trustsHandover: false });
+    run.handover = { by: "Claude", isTool: true, source: "own" };
+    await pipeline.start();
+    expect(provider.count("plan-reviewer")).toBe(0);
+    expect(host.decisions.map(({ title }) => title)).toContain("Build this?");
   });
 });
 
@@ -150,5 +202,23 @@ describe("the auto mode setting", () => {
     writeFileSync(join(home, "projects.json"), JSON.stringify([{ path: "/work/shop", openedAt: "2026-12-31T00:00:00Z", autoMode: true }, { path: "/work/other", openedAt: "2026-12-30T00:00:00Z" }]));
     expect(await isAutoMode(home, "/work/shop")).toBe(true);
     expect(await isAutoMode(home, "/work/other")).toBe(false);
+  });
+
+  it("lets auto mode trust work from tools only while auto mode is on", async () => {
+    const home = mkdtempSync(join(tmpdir(), "agentx-auto-"));
+    writeFileSync(join(home, "projects.json"), JSON.stringify([{ path: "/work/shop", openedAt: "2026-12-31T00:00:00Z", trustsHandover: true }, { path: "/work/other", openedAt: "2026-12-30T00:00:00Z", autoMode: true, trustsHandover: true }]));
+    expect(await isTrustingHandover(home, "/work/shop")).toBe(false);
+    expect(await isTrustingHandover(home, "/work/other")).toBe(true);
+    expect(await isTrustingHandover(home, "/work/none")).toBe(false);
+  });
+});
+
+describe("what Claude is told about a new run", () => {
+  const list = (autoMode: boolean, trustsHandover: boolean) => ({ autoMode: () => autoMode, trustsHandover: () => trustsHandover });
+  it("says that the user approves, unless auto mode may act on work from Claude", () => {
+    expect(whatHappensNext(list(false, false), "/work/shop", "own")).toContain("who then approves the plan");
+    expect(whatHappensNext(list(true, false), "/work/shop", "own")).toContain("has not let it act on work that you hand over");
+    expect(whatHappensNext(list(true, true), "/work/shop", "own")).toContain("Do not ask the user about the plan or the merge");
+    expect(whatHappensNext(list(true, true), "/work/shop", undefined)).toContain("the user approves the plan once");
   });
 });

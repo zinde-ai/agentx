@@ -224,6 +224,7 @@ const Main = memo(function Main({ projects, start, rows, openEditor, openShell, 
         onSawSetup={() => void projects.sawSetup(project.path).catch(fail)}
         onStartIdeas={(isOn) => void projects.startIdeas(project.path, isOn).catch(fail)}
         onAutoMode={(isOn) => void projects.setAutoMode(project.path, isOn).catch(fail)}
+        onTrustsHandover={(isOn) => void projects.setTrustsHandover(project.path, isOn).catch(fail)}
         onHideHints={(hints) => void projects.hideHints(project.path, hints).catch(fail)}
         onProjects={() => {
           setLast(project);

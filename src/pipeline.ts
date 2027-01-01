@@ -178,6 +178,8 @@ export interface Dependencies {
   signal: AbortSignal;
   /** Whether the user has turned on auto mode for this project. Asked when it matters, because it can change while a run waits. */
   autoMode?(): Promise<boolean>;
+  /** Whether auto mode also acts on work that a tool of the user handed over. Only asked in auto mode. */
+  trustsHandover?(): Promise<boolean>;
 }
 
 type WorkStage = Exclude<Stage, OwnStage | FinalStage>;
@@ -1105,7 +1107,12 @@ export class Pipeline {
     const { run, deps } = this;
     if (!(await deps.autoMode?.())) return undefined;
     // What other people wrote may have shaped the plan, so the user reads it. That includes work from a tool, which can pass on a ticket.
-    if (run.handover) return undefined;
+    const handed = await this.handoverWaits();
+    if (handed) {
+      notes.push(`Auto mode leaves this plan to you. ${handed.plan}`);
+      this.say(`Auto mode leaves the plan to you: ${handed.plan}`);
+      return undefined;
+    }
     // The setup command runs with the user's normal access, before any safety check. An AI that has read the same text is not enough for that.
     const { setup } = this.commands();
     if (setup && !canAlwaysAllow(setup)) {
@@ -3489,6 +3496,29 @@ export class Pipeline {
   }
 
   /**
+   * In auto mode, whether work that came from outside is left to the user, and why. Nothing is returned when the run is the user's own idea, or
+   * when the user has said that auto mode may act on what their tools hand over. `plan` says why the plan waits, and `merge` only when the merge waits too.
+   * Ideas from the shared backlog always wait, and so does work of a tool when the user has not said that it may be trusted. Work of a tool that
+   * came from a ticket, or from a source that the tool did not say, has its plan approved by the user once, and is then merged like any other change.
+   */
+  private async handoverWaits(): Promise<{ plan: string; merge?: string } | undefined> {
+    const { handover } = this.run;
+    if (!handover) return undefined;
+    if (!handover.isTool) {
+      const why = "The idea came through the shared backlog, so text from other people may have shaped it.";
+      return { plan: why, merge: why };
+    }
+    if ((await this.deps.trustsHandover?.()) !== true) {
+      const why = `${handover.by} handed this over, and the ticket may hold text from other people. You can let auto mode trust work from your own tools in the backlog (key c).`;
+      return { plan: why, merge: why };
+    }
+    if (handover.source !== "own") {
+      return { plan: `${handover.by} ${handover.source === "ticket" ? "says that this came from a ticket, issue or pull request" : "did not say where this came from, so agentx counts it as a ticket"}, and it may hold text from other people. After you approve the plan, agentx merges by itself when nothing in the change needs you.` };
+    }
+    return undefined;
+  }
+
+  /**
    * In auto mode, what keeps agentx from merging without the user. Nothing in the list means that it may. It is a list of what is critical,
    * so that the user is only asked about the merge when there is something to look at.
    */
@@ -3497,7 +3527,8 @@ export class Pipeline {
     const reasons: string[] = [];
     if (problem) reasons.push("The last try to merge did not go through.");
     // What other people wrote may have shaped the change, and the user approved a plan of theirs, not the text around it.
-    if (run.handover) reasons.push(run.handover.isTool ? `${run.handover.by} handed this over, and the ticket may hold text from other people.` : "The idea came through the shared backlog, so text from other people may have shaped it.");
+    const handed = await this.handoverWaits();
+    if (handed?.merge) reasons.push(handed.merge);
     if (setupFiles.length > 0) reasons.push(`It changes how agentx works in this project: ${setupFiles.join(", ")}.`);
     if (correctionsOf(run).length > 0) reasons.push("A test was corrected, and a correction is a decision for the user.");
     if ((run.combined ?? []).length > 0) reasons.push(`It was brought together with new commits on ${run.baseBranch}, so it is not quite the change that was tested first.`);
