@@ -22,6 +22,7 @@ import { decideTrial, noteTrial } from "./practice.js";
 import { clearPictures, failedToShow, isShown, picturesFolder, readable, resultEvidence, resultSections, showLimit, takePictures, whatToShow } from "./result.js";
 import { installedTools, isNewProject } from "./project.js";
 import { needsSecurityReview, notNeeded } from "./risk.js";
+import { secretsIn } from "./secrets.js";
 import { judge, type Verdict } from "./safeguards.js";
 import { timedStep } from "./outcomes.js";
 import { Places, type Place } from "./places.js";
@@ -87,6 +88,8 @@ const insideLimit = 5 * 60_000;
 /** Something the user has to decide before the run can go on. */
 export interface Decision {
   title: string;
+  /** One line of good news, shown right under the title where it cannot be scrolled out of sight. */
+  verdict?: string;
   /** Lines of context. A line that starts with "# " is a heading. */
   body?: string;
   /** What to read before choosing, in separate blocks. */
@@ -1024,6 +1027,9 @@ export class Pipeline {
           ...(run.planReview?.concerns.length ? [`The plan reviewer of auto mode has concerns, so it did not approve the plan: ${run.planReview.concerns.join(" ")}`] : []),
         ];
     const others = this.otherCommands();
+    const { allowWrite, allowRead, allowedDomains } = deps.config.sandbox;
+    const opened = [...(allowWrite.length > 0 ? [`write to ${allowWrite.join(", ")}`] : []), ...(allowRead.length > 0 ? [`read ${allowRead.join(", ")}`] : []), ...(allowedDomains.length > 0 ? [`reach ${allowedDomains.join(", ")}`] : [])];
+    if (opened.length > 0) notes.push(`The settings of this project let the commands of agents ${opened.join("; and ")}, on top of what agentx gives them. Check that this is right, above all if you did not write ${configFile}.`);
     const reviewed = await this.reviewPlan([...(setup ? [`Setup: ${setup}`] : []), ...(test ? [`Tests: ${test}`] : []), ...others], notes);
     if (reviewed?.stage) return reviewed.stage;
     const answer = reviewed?.answer ?? await this.decide({
@@ -1100,6 +1106,13 @@ export class Pipeline {
     if (!(await deps.autoMode?.())) return undefined;
     // What other people wrote may have shaped the plan, so the user reads it. That includes work from a tool, which can pass on a ticket.
     if (run.handover) return undefined;
+    // The setup command runs with the user's normal access, before any safety check. An AI that has read the same text is not enough for that.
+    const { setup } = this.commands();
+    if (setup && !canAlwaysAllow(setup)) {
+      notes.push(`Auto mode leaves this plan to you, because the setup command "${setup}" is not a plain install of what the project names. It runs with your normal access.`);
+      this.say("Auto mode leaves the plan to you, because the setup command is not a plain install");
+      return undefined;
+    }
     const review = (run.planReview ??= { rounds: 0, concerns: [] });
     if (review.rounds >= maxPlanReviews) return undefined;
     let report: PlanReview;
@@ -2973,6 +2986,8 @@ export class Pipeline {
     await this.keepPlan();
     await this.keepDiff();
     const sha = await worktree.head();
+    const secret = await this.askAboutSecrets();
+    if (secret) return secret;
     if (deps.forge) {
       const { name } = deps.forge;
       this.say(`Opening the ${requestOn(name)}`);
@@ -2989,6 +3004,38 @@ export class Pipeline {
       if (stage) return stage;
     }
     return this.askToMerge(sha);
+  }
+
+  /**
+   * Nothing is pushed that looks like a key or a login, unless the user has seen it. It goes by the shape of the text, not by an agent,
+   * and also for runs that skip the reviews. What is pushed, stays public once the repository is.
+   */
+  private async askAboutSecrets(): Promise<Stage | undefined> {
+    const { run, worktree } = this;
+    const known = new Set(run.secretsAllowed);
+    const found = secretsIn(await worktree.diff(run.baseSha)).filter(({ id }) => !known.has(id));
+    if (found.length === 0) return undefined;
+    const places = [...new Set(found.map(({ kind, file, line }) => `${file}${line ? `:${line}` : ""}: looks like ${kind}`))];
+    const answer = await this.decide({
+      title: "This change may hold a secret. Push it anyway?",
+      sections: [
+        { title: "What agentx found", items: places, tone: "bad" },
+        { title: "Why you are asked", text: "agentx is about to push the branch and open the request. A key that is pushed has to be treated as lost, also if the branch is deleted later." },
+      ],
+      options: [
+        { id: "fix", label: "Have the builder take it out" },
+        { id: "push", label: "It is not a secret, go on" },
+        { id: "cancel", label: "Cancel the run" },
+      ],
+    });
+    if (answer.id === "cancel") return this.cancel();
+    if (answer.id === "push") {
+      run.secretsAllowed = [...known, ...found.map(({ id }) => id)];
+      await this.save();
+      return undefined;
+    }
+    run.fixes = { ...run.fixes, builder: `agentx found text in the change that looks like a secret:\n${places.join("\n")}\nTake it out of the files, and read it from the environment or a setting instead. Do not print the value anywhere.` };
+    return this.sendBack("The change holds something that looks like a secret");
   }
 
   /** Looks whether somebody has merged or closed the pull request without agentx. Returns where the run goes then. */
@@ -3365,6 +3412,8 @@ export class Pipeline {
       await this.save();
     }
     const remarks = reviewReports(run).flatMap(({ findings }) => findings.filter(({ severity }) => severity === "minor").map(({ location, problem }) => `${location}: ${problem}`));
+    const checks = gatesOf(run).filter(({ id, isUnsure }) => id !== hostGate || !isUnsure);
+    const passed = checks.filter(({ status }) => status === "passed").length;
     const sections: Section[] = [
       ...(problem ? [{ title: "What went wrong", output: problem, tone: "bad" as const }] : []),
       { title: "What was built", text: `${builtText(run)}\n\n${where}` },
@@ -3375,7 +3424,7 @@ export class Pipeline {
       ...(run.combined ?? []).map(({ files, summary }) => ({ title: `Brought together with new commits on ${run.baseBranch}`, text: `${files.join(", ")}: ${summary}` })),
       ...this.hostSections(),
       ...(remarks.length > 0 ? [{ title: "Small remarks, not fixed", items: remarks }] : []),
-      { title: "All checks passed", items: gatesOf(run).filter(({ id, isUnsure }) => id !== hostGate || !isUnsure).map(({ label, evidence }) => `${label}: ${evidence}`), tone: "good" },
+      { title: passed === checks.length ? "All checks passed" : `${passed} of ${checks.length} checks passed`, items: checks.map(({ label, evidence }) => `${label}: ${evidence}`), tone: "good" },
       ...(verdict ? [practiceSection(verdict)] : []),
     ];
     // The user has said something in the meantime, so there is more to do first.
@@ -3387,6 +3436,8 @@ export class Pipeline {
     if (isAutoMerge) this.say("Auto mode: merges, because nothing in it needs you");
     const answer = isAutoMerge ? { id: "merge", text: "", by: "auto mode" } : await this.askUnlessNews(sha, {
       title: problem ? "The merge did not go through. Try again?" : `Merge into ${run.baseBranch}?`,
+      // Under the title, because on a small window the list of checks is below what can be seen.
+      ...(!problem && checks.length > 0 && passed === checks.length ? { verdict: `✓ ${checks.length === 1 ? "The check" : `All ${checks.length} checks`} passed` } : {}),
       sections,
       options: [
         { id: "merge", label: problem ? "Try again" : "Merge" },
@@ -3446,7 +3497,7 @@ export class Pipeline {
     const reasons: string[] = [];
     if (problem) reasons.push("The last try to merge did not go through.");
     // What other people wrote may have shaped the change, and the user approved a plan of theirs, not the text around it.
-    if (run.handover) reasons.push(`${run.handover.by} handed this over, and the ticket may hold text from other people.`);
+    if (run.handover) reasons.push(run.handover.isTool ? `${run.handover.by} handed this over, and the ticket may hold text from other people.` : "The idea came through the shared backlog, so text from other people may have shaped it.");
     if (setupFiles.length > 0) reasons.push(`It changes how agentx works in this project: ${setupFiles.join(", ")}.`);
     if (correctionsOf(run).length > 0) reasons.push("A test was corrected, and a correction is a decision for the user.");
     if ((run.combined ?? []).length > 0) reasons.push(`It was brought together with new commits on ${run.baseBranch}, so it is not quite the change that was tested first.`);

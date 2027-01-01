@@ -80,6 +80,16 @@ describe("what counts as documentation or comments", () => {
     expect(onlyDocsChanged("diff --git a/a.ts b/b.ts\nsimilarity index 90%\nrename from a.ts\nrename to b.ts\n")).toBe(false);
   });
 
+  it("does not take a code file for a document because of its name", () => {
+    for (const path of ["README.sh", "CONTRIBUTING.py", "LICENSE.js", "docs/page.mdx", "x/NOTICE.rb"]) expect(onlyDocsChanged(change(path, ["-old", "+new"])), path).toBe(false);
+    for (const path of ["README", "LICENSE", "CHANGELOG.md", "docs/NOTICE.txt"]) expect(onlyDocsChanged(change(path, ["-old", "+new"])), path).toBe(true);
+  });
+
+  it("does not take a link or a program for a document", () => {
+    expect(onlyDocsChanged("diff --git a/README.md b/README.md\nold mode 100644\nnew mode 100755\n")).toBe(false);
+    expect(onlyDocsChanged("diff --git a/README.md b/README.md\nnew file mode 120000\n--- /dev/null\n+++ b/README.md\n@@ -0,0 +1 @@\n+../../etc/passwd\n")).toBe(false);
+  });
+
   it("ignores the files that agentx keeps for itself", () => {
     expect(onlyDocsChanged(change(".agentx/plans/x.md", ["+x"]), (path) => path.startsWith(".agentx/"))).toBe(true);
   });

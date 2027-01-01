@@ -10,6 +10,7 @@ it("the question whether to merge, with what was built and the checks that passe
     run: { stage: "merge", builds: [{ summary: "x", task: undefined }] as never },
     decision: {
       title: "Merge into main?",
+      verdict: "✓ All 6 checks passed",
       sections: [
         { title: "What was built", text: "The reports page has a **Download CSV** button. The file has the same rows as the page, with the filters that are set.\n\nhttps://github.com/acme/shop/pull/40" },
         { title: "The file for three orders in December", output: "Date;Customer;Total\n2026-12-29;Mia Berg;45.00\n2026-12-28;\"Bakery; North\";120.50\n2026-12-03;Leo Stein;9.90" },

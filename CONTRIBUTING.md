@@ -12,7 +12,7 @@ Please do not report a security problem in an issue. [SECURITY.md](SECURITY.md) 
 
 1. Fork the repository, then clone your fork and run `npm install`.
 2. Make your change on a branch.
-3. Run both checks before you push. GitHub checks a pull request only once, when it opens or stops being a draft. It does not check a change to documents only.
+3. Run both checks before you push. GitHub checks every push to a pull request that is not a draft. It does not check a change to documents only.
 
    ```sh
    npm run typecheck

@@ -53,11 +53,12 @@ const notDocument = /(^|\/)(\.|(agents|claude|gemini)\.md$)/i;
 /** Whether this file is documentation, which the docs writer may change. */
 export const isDocument = (path: string) => documentFile.test(path) && !notDocument.test(path) && !isTestFile(path);
 
-const namedDocument = /(^|\/)(README|CHANGELOG|CONTRIBUTING|LICENSE|NOTICE|AUTHORS)[^/]*$/i;
+/** Such a name counts only with no extension or a text one: README.sh and LICENSE.js are code. */
+const namedDocument = /(^|\/)(README|CHANGELOG|CONTRIBUTING|LICENSE|NOTICE|AUTHORS)(\.(txt|md|markdown|rst|adoc|asciidoc))?$/i;
 const imageFile = /\.(png|jpe?g|gif|webp)$/i;
 
 /** Whether a change to this file can only be a change to documentation: a document, a picture for one, or a file such as README. */
-const isDocumentation = (path: string) => isDocument(path) || ((namedDocument.test(path) || imageFile.test(path)) && !notDocument.test(path));
+const isDocumentation = (path: string) => (isDocument(path) && !/\.mdx$/i.test(path)) || ((namedDocument.test(path) || imageFile.test(path)) && !notDocument.test(path));
 
 /**
  * Whether a line, without its + or -, is blank or a comment. It has to be clear: a line of code that looks like a comment would
@@ -90,6 +91,8 @@ export function onlyDocsChanged(diff: string, isSkipped: (path: string) => boole
       isDocs = isDocumentation(to) && isDocumentation(from);
       isInHunk = false;
     } else if (skipped) continue;
+    // A link, or a file that can be run, is more than text.
+    else if (!isInHunk && /^(new file mode|new mode) (?!100644)/.test(line)) return false;
     else if (line.startsWith("@@")) isInHunk = true;
     else if (isInHunk) {
       if (isDocs || !/^[+-]/.test(line)) continue;

@@ -43,6 +43,16 @@ describe("auto mode", () => {
     expect(String(host.decisions[0]!.plan!.notes)).toContain("Add a criterion for multiplying by zero.");
   });
 
+  it("leaves a plan to the user when its setup command is more than a plain install, and the reviewer is not asked", async () => {
+    const provider = new ScriptedProvider({ spec: [() => ({ spec: { ...spec, setupCommand: "./scripts/bootstrap.sh" } })], "plan-reviewer": [() => approves] });
+    const host = new ScriptedHost({ "Build this?": "cancel" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.stage).toBe("cancelled");
+    expect(provider.count("plan-reviewer")).toBe(0);
+    expect(String(host.decisions[0]!.plan!.notes)).toContain("./scripts/bootstrap.sh");
+  });
+
   it("asks the user when the reviewer does not work", async () => {
     const provider = new ScriptedProvider({ "plan-reviewer": [() => { throw new Error("no answer"); }] });
     const host = new ScriptedHost({ "Build this?": "cancel" });
@@ -86,6 +96,16 @@ describe("auto mode", () => {
     expect(JSON.stringify(asked!.sections)).toContain("Auto mode leaves the merge to you");
     expect(JSON.stringify(asked!.sections)).toContain("Changes to math.js always wait for you");
     expect(run.error).toBeUndefined();
+  });
+
+  it("asks for the merge of an idea from the shared backlog", async () => {
+    const provider = new ScriptedProvider();
+    const host = new ScriptedHost({ "Build this?": "approve", "Merge into main?": "leave" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    run.handover = { by: "Alex" };
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(JSON.stringify(host.decisions.find(({ title }) => title.startsWith("Merge into"))!.sections)).toContain("shared backlog");
   });
 
   it("asks for the merge of work that a tool handed over", async () => {

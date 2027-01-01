@@ -97,6 +97,15 @@ it("names the keys that scroll a long question, and only then", async () => {
   expect(await open(2)).not.toContain("scroll");
 });
 
+it("keeps the good news of a merge question in sight when its checks are below the window", async () => {
+  const sections = [{ title: "What was built", items: Array.from({ length: 30 }, (_, index) => `Line ${index + 1}`) }, { title: "All checks passed", items: ["Tests: 50 tests passed"] }];
+  const window = await openPart(<DecisionPrompt decision={{ ...cancelQuestion, title: "Merge into main?", verdict: "✓ All 6 checks passed", sections }} width={100} height={20} onTyping={() => undefined} onAnswer={() => undefined} />, { columns: 102, rows: 20 });
+  await window.sees("Line 1");
+  const lines = window.lines();
+  expect(lines.join("\n")).not.toContain("Tests: 50 tests passed");
+  expect(lines[lines.findIndex((line) => line.includes("Merge into main?")) + 1]).toContain("✓ All 6 checks passed");
+});
+
 it("archives a run that waits for the user only with a second press", async () => {
   const onArchive = vi.fn();
   const window = await openHome({ onArchive });

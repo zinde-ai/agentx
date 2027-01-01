@@ -158,9 +158,10 @@ export function AnswerScreen({ item, above, width, height, onAsk, onRetry, onSav
         </Box>
       )}
       {question.error && !work && !isTyping && (
-        <Text color={look.bad} wrap="truncate-end">
-          Not answered. {clean(question.error)}
-        </Text>
+        // The useful part of an error is often at its end, so it wraps over the three rows that are kept for it.
+        <Box height={3} overflow="hidden" flexShrink={0}>
+          <Text color={look.bad}>Not answered. {clean(question.error)}</Text>
+        </Box>
       )}
       {isTyping && (
         <Box borderStyle="round" borderColor={look.focus} paddingX={1} flexShrink={0}>
