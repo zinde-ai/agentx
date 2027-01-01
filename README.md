@@ -136,7 +136,7 @@ npm test
 npm run build
 ```
 
-The tests need no login. Run them before each push, because GitHub checks a pull request only once, when it is opened or stops being a draft. [More about the tests, and how to publish a new version](docs/GUIDE.md#work-on-agentx-itself), the [design](docs/DESIGN.md), and [how the agents are written](agents/README.md).
+The tests need no login. Run them before each push. GitHub checks every push to a pull request that is not a draft, but a run takes a few minutes. [More about the tests, and how to publish a new version](docs/GUIDE.md#work-on-agentx-itself), the [design](docs/DESIGN.md), and [how the agents are written](agents/README.md).
 
 ## Security
 
