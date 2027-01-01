@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { entryOf, readEntry } from "../src/backlog.js";
+import { entryOf, readEntry, sameName } from "../src/backlog.js";
 import { newRun } from "../src/pipeline.js";
 import { tasksFor } from "../src/tasks.js";
 import type { Run, Spec, Task } from "../src/types.js";
@@ -138,7 +138,8 @@ describe("the backlog in the repository", () => {
     await mine.workspace.share(true);
     const theirs = workspaceFor(colleague(sample), { isShared: true, provider: new ScriptedProvider({ spec: [() => ({ spec: plan })], builder: [() => new Promise(() => {}) as never] }) });
     await theirs.workspace.share(true);
-    expect(theirs.view(id).run.handover).toBeUndefined();
+    // Git does not check the email of an author, so what comes in through the repository never counts as the user's own words.
+    expect(theirs.view(id).run.handover).toEqual({ by: sameName });
     await theirs.workspace.resume(id);
     await until(() => expect(theirs.decision(id)?.title).toBe("Build this?"));
     theirs.answer(id, "approve");

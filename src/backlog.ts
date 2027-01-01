@@ -51,6 +51,12 @@ The open ideas of this project, one file for each. [agentx](https://github.com/z
 - An idea that has started belongs to the person who works on it. They change it in agentx.
 `;
 
+/**
+ * Who an idea is from when its author has the user's own email. Git does not check the email, so anybody who can push can write it, and such
+ * an idea counts as text from other people all the same.
+ */
+export const sameName = "the shared backlog, under your own name";
+
 /** The most ideas that one idea waits for. Others write in the repository, so this stays small. */
 const mostAfter = 10;
 
@@ -250,7 +256,7 @@ export class Backlog {
         const isHere = runs.some((run) => run.id === id);
         const { by, email: theirs, at } = entry ? await this.branch.lastChange(tip!, fileOf(id)) : { by: "", email: "", at: "" };
         const isDone = entry?.isLater
-          ? await taking.keep({ id, idea: entry.idea, at, ...(entry.title && { title: entry.title }), ...(entry.group && { group: entry.group }), ...(theirs !== email && { by }) })
+          ? await taking.keep({ id, idea: entry.idea, at, ...(entry.title && { title: entry.title }), ...(entry.group && { group: entry.group }), by: theirs === email ? sameName : by })
           : !isHere || (await taking.drop(id));
         // What could not be done now is new again the next time.
         if (isDone && entry?.isLater) known.set(id, text!);

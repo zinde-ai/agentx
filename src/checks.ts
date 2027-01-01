@@ -33,7 +33,7 @@ export async function runChecks(repoRoot: string): Promise<Check[]> {
     [
       "Sandbox",
       async () => {
-        if (!(await loadConfig(repoRoot)).sandbox.enabled) return "off, so the AI tool's safety check looks at the commands of agents";
+        if (!(await loadConfig(repoRoot)).sandbox.enabled) return "off (the normal level). Agents run commands with your access, and only the AI tool's safety check looks at them. Turn the strict level on for code that you do not trust";
         const problem = sandboxProblem();
         if (problem) throw new UserError(problem);
         return "";

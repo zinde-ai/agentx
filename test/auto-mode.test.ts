@@ -43,6 +43,16 @@ describe("auto mode", () => {
     expect(String(host.decisions[0]!.plan!.notes)).toContain("Add a criterion for multiplying by zero.");
   });
 
+  it("leaves a plan to the user when its setup command is more than a plain install, and the reviewer is not asked", async () => {
+    const provider = new ScriptedProvider({ spec: [() => ({ spec: { ...spec, setupCommand: "./scripts/bootstrap.sh" } })], "plan-reviewer": [() => approves] });
+    const host = new ScriptedHost({ "Build this?": "cancel" });
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true });
+    await pipeline.start();
+    expect(run.stage).toBe("cancelled");
+    expect(provider.count("plan-reviewer")).toBe(0);
+    expect(String(host.decisions[0]!.plan!.notes)).toContain("./scripts/bootstrap.sh");
+  });
+
   it("asks the user when the reviewer does not work", async () => {
     const provider = new ScriptedProvider({ "plan-reviewer": [() => { throw new Error("no answer"); }] });
     const host = new ScriptedHost({ "Build this?": "cancel" });
