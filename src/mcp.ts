@@ -4,6 +4,7 @@ import { isAbsolute, join, sep } from "node:path";
 import { CLIENT_INFO_META_KEY, McpServer, type ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { backlogBranch, backlogFor } from "./backlog.js";
+import { channelInstructions, Watcher } from "./channel.js";
 import { loadConfig } from "./config.js";
 import { branchDiff, currentBranch, unsavedWork } from "./git.js";
 import { newGroupId } from "./groups.js";
@@ -39,6 +40,8 @@ export interface HandoverOptions {
   wake?: Wake;
   /** How long to wait for an open agentx to take something, in milliseconds. It looks every two seconds. */
   patience?: number;
+  /** How often to look for news to push into the session of Claude Code, in milliseconds. */
+  tellEvery?: number;
 }
 
 // Codex shows its model only about the first 240 characters of this until it uses one of the tools.
@@ -70,9 +73,30 @@ const mostFound = 10;
  * It only changes the setup of a project itself. The tools that approve, delete, or change something work where the user is
  * asked each time before they run, which is in Claude Code.
  */
-export function handoverServer({ version, home, store, projects, list, wake, asksFirst, patience = 8000 }: HandoverOptions): McpServer {
+export function handoverServer({ version, home, store, projects, list, wake, asksFirst, patience = 8000, tellEvery = 5000 }: HandoverOptions): McpServer {
   const orders = new Orders(home);
-  const server = new McpServer({ name: "agentx", version }, { instructions });
+  // Claude Code only takes the messages of a tool that it was started with for that (see the guide), and drops them otherwise.
+  const server = new McpServer({ name: "agentx", version }, { instructions: `${instructions}\n\n${channelInstructions}`, capabilities: { experimental: { "claude/channel": {} } } });
+  let tells: ReturnType<typeof setInterval> | undefined;
+  const tell = () => {
+    const watcher = new Watcher();
+    let isLooking = false;
+    tells = setInterval(() => {
+      if (isLooking) return;
+      isLooking = true;
+      allProjects()
+        .then((views) => Promise.all(watcher.look(views).map(({ run, kind, text }) => server.server.notification({ method: "notifications/claude/channel", params: { content: text, meta: { run, kind } } }))))
+        .catch(() => undefined)
+        .finally(() => (isLooking = false));
+    }, tellEvery);
+    // The process ends with the session, and must not be held open by this.
+    tells.unref();
+  };
+  // Only Claude takes these messages, and only once it has said that it is ready.
+  server.server.oninitialized = () => {
+    if (tells === undefined && tellEvery > 0 && server.server.getClientVersion()?.name === "claude-code") tell();
+  };
+  server.server.onclose = () => clearInterval(tells);
 
   /** The projects of the user, and the ones that only have work waiting. */
   const allProjects = async (): Promise<ProjectView[]> => {

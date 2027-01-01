@@ -223,6 +223,15 @@ Everything waiting on you appears in one decision inbox. Everything else continu
 - The answers that agentx chooses are not saved as decisions of the user, so the memory of later runs does not take them for rules.
 - The setting cannot be changed by Claude through the connected tools, only by the user in the backlog, because it takes a safeguard away.
 
+**Telling the user through Claude** (**decided** on 1 January 2027, so that the user does not have to ask for the status)
+
+- agentx pushes a short message into a Claude Code session when a run waits for the user, has ended, or has stopped by a problem. It uses the channel that Claude Code offers to tools, which is a research preview, so it is only a way to be told and never the only one. The desktop message and `agentx runs` stay.
+- It only looks at the runs, as `check_runs` does. It changes nothing and cannot answer for the user.
+- The message holds the project, the title of the run as one short line, and a fixed status. It holds no question, plan, or error text, because agents and other people write those, and a session could take them for orders. The instructions tell Claude that the title is not one either.
+- A run that asks is only news when it still asks at the next look, five seconds later. In auto mode, a question is answered before that, so what reaches the user is what auto mode leaves to them.
+- Only a Claude Code session gets it, and only what happens after it has started. Codex and the chat of the Claude app do not take such messages.
+- Not decided: whether auto mode should also merge. It does not, so a run that is ready to merge is a message.
+
 ## 6. Run size and cost
 
 **Decided**

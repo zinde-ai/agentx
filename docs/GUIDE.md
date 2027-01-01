@@ -519,6 +519,26 @@ This adds agentx to the tool's own settings as a local MCP server, for all of yo
 
 To undo it, run `claude mcp remove --scope user agentx`, or `codex mcp remove agentx`. You can then also take the rules that start with `mcp__agentx__` out of `~/.claude/settings.json`.
 
+## Let Claude tell you what agentx needs
+
+> **Experimental**: Claude Code takes messages from tools like this only as a research preview, and agentx was tested with stand-ins for it. If something does not work, please [report it](https://github.com/zinde-ai/agentx/issues).
+
+So that you do not have to ask "What is agentx doing?", agentx can tell the Claude Code session that you have open when a run needs you, has ended, or has stopped because of a problem. Claude then says so in the session. Start the session like this, after `agentx connect claude`:
+
+```sh
+claude --dangerously-load-development-channels server:agentx
+```
+
+Claude Code asks once if you are sure. Claude Code calls the flag "development" because agentx is not on its list of approved tools yet. In a Team or Enterprise plan, an admin has to allow channels first.
+
+- **What you hear about**: a plan or a question that waits for you, a run that is ready to merge, a run that ended, and a run that stopped because of a problem. Each message has the name of the project and the run, and what it needs. Ask Claude for more, and it looks at the run.
+- **With [auto mode](#the-backlog) on**, that is almost only what stays with you: the merge, a new package or service, a problem that agentx cannot solve, and the token margin. A question that auto mode answers is not a message.
+- **Only the run's title is passed on**, as one short line. What the agents wrote is not, because somebody else may have shaped it. Claude is told that the title is no order.
+- **Claude only tells you.** It cannot decide for you. For that, it asks you to confirm each time, as [above](#hand-work-over-from-claude-or-codex).
+- **Only while the session is open.** A message that comes while no session is open is not kept. `agentx runs` and the [desktop message](#close-agentx-while-it-works) still show it.
+- **What was there when the session started** is not told again. Ask "What does agentx need from me?".
+- **Without the flag**, nothing changes. Claude Code drops the messages, and agentx works as before. Codex and the Claude app do not get them.
+
 ## Use agentx from your phone
 
 > **Experimental**: using agentx from a phone was tested only with stand-ins for the real service. If something does not work, please [report it](https://github.com/zinde-ai/agentx/issues).
@@ -536,7 +556,7 @@ Claude Code's [Remote Control](https://code.claude.com/docs/en/remote-control) s
 - **agentx itself can be closed.** It starts in the background when you ask for something, also after a restart of the computer.
 - **Keep the computer awake.** While it sleeps, agentx does not work, and your phone cannot reach it. On Linux, `systemd-inhibit --what=idle:sleep agentx phone` keeps it awake for as long as the window is open. On a Mac, that is `caffeinate -i agentx phone`.
 - **If the computer has no internet for about 10 minutes**, Claude ends the connection. Run `agentx phone` again.
-- **To be told when Claude asks you something**, run `/config` in Claude on your computer and turn on **Push when actions required**. agentx itself does not send anything to your phone, so ask from time to time.
+- **To be told when Claude asks you something**, run `/config` in Claude on your computer and turn on **Push when actions required**. agentx itself does not send anything to your phone. To have Claude tell you what agentx needs, see [Let Claude tell you what agentx needs](#let-claude-tell-you-what-agentx-needs).
 
 ## Start a new project
 
