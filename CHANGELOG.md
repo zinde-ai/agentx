@@ -4,7 +4,7 @@ What changed in each version of agentx. The newest is on top.
 
 ## Unreleased
 
-- Work that Claude hands over without saying where it came from, and without text besides the idea, counts as your own when auto mode trusts Claude. With text added, it counts as a ticket, as before.
+- Claude has to say in `source` whether handed-over work is your own or from a ticket. It was left out, so every run counted as a ticket and asked for your approval.
 - The backlog says in a line of its own whether auto mode acts on work from Claude or Codex, so that it is not cut off on a narrow window.
 
 ## 0.3.0
