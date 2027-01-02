@@ -45,6 +45,10 @@ interface BacklogScreenProps {
   onStartIdeas(isOn: boolean): void;
   onAutoMode(isOn: boolean): void;
   onTrustsHandover(isOn: boolean): void;
+  /** How many ideas that Claude or Codex kept for later have no word on where they came from. */
+  unmarked: number;
+  /** The user says that those ideas are their own. */
+  onMarkOwn(): void;
   /** Asks the user where their ideas are kept. */
   onWhere(): void;
   /** Asks to delete an idea that has not started. */
@@ -102,12 +106,12 @@ export function backlogOf(runs: RunView[]): Entry[] {
 }
 
 /** Every idea that is not finished, with the tasks it is built in. */
-export function BacklogScreen({ runs, shared, above, width, height, selected, onSelect, onOpen, onToggle, onChange, onKeep, onReword, startsIdeas, autoMode, trustsHandover, startProblem, onStartIdeas, onAutoMode, onTrustsHandover, onWhere, onDelete, onBack }: BacklogScreenProps) {
+export function BacklogScreen({ runs, shared, above, width, height, selected, onSelect, onOpen, onToggle, onChange, onKeep, onReword, startsIdeas, autoMode, trustsHandover, startProblem, onStartIdeas, onAutoMode, onTrustsHandover, unmarked, onMarkOwn, onWhere, onDelete, onBack }: BacklogScreenProps) {
   const [typing, setTyping] = useState<Typing>();
   /** The task that goes away with the next x. */
   const [removing, setRemoving] = useState<string>();
   /** Set until the user has pressed s once more, because it uses their plan. */
-  const [turningOn, setTurningOn] = useState<false | "ideas" | "auto" | "trust">(false);
+  const [turningOn, setTurningOn] = useState<false | "ideas" | "auto" | "trust" | "own">(false);
   const rows = useMemo(() => backlogOf([...runs, ...(shared?.others ?? [])]), [runs, shared?.others]);
   const index = Math.max(0, rows.findIndex(({ key }) => key === selected));
   const current = rows[index];
@@ -161,6 +165,12 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
     setTurningOn(false);
     onTrustsHandover(!trustsHandover);
   };
+  const markOwn = () => {
+    if (unmarked === 0) return;
+    if (turningOn !== "own") return setTurningOn("own");
+    setTurningOn(false);
+    onMarkOwn();
+  };
   const next = startsIdeas ? nextIdea(runs, shared?.others)?.id : undefined;
   const move = (by: -1 | 1) => canChange && onChange(id, { do: "move", id: view.task.id, by });
   const add = () => canAdd && setTyping({ what: "task", id });
@@ -175,6 +185,7 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
       if (input === "s") return startIdeas();
       if (input === "m") return switchAutoMode();
       if (input === "c" && autoMode) return switchTrust();
+      if (input === "o") return markOwn();
       if (input === "w" && shared?.isUndecided) return onWhere();
       if (turningOn) setTurningOn(false);
       if (input === "n") return setTyping({ what: "idea" });
@@ -245,6 +256,7 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
         { key: "n", does: "idea for later", act: () => setTyping({ what: "idea" }) },
         ...(autoMode ? [] : [{ key: "s", does: startsIdeas ? "stop starting ideas" : "start ideas by itself", act: startIdeas }]),
         { key: "m", does: autoMode ? "stop auto mode" : "auto mode", act: switchAutoMode },
+        ...(unmarked > 0 ? [{ key: "o", does: "mark Claude's ideas as mine", act: markOwn }] : []),
         ...(autoMode ? [{ key: "c", does: trustsHandover ? "stop trusting Claude's work" : "trust Claude's work", act: switchTrust }] : []),
         ...(shared?.isUndecided ? [{ key: "w", does: "where to keep ideas", act: onWhere }] : []),
         { key: "esc", does: "back", act: onBack },
@@ -264,11 +276,21 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
           : autoMode && startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : autoMode
-              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan, and a plain change merges by itself.${trustsHandover ? " It also acts on work from Claude." : " Work from Claude waits for you (c)."} ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
+              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan, and a plain change merges by itself. ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
           : startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : `Your ideas start by themselves, one after the other. ${next ? "The next one starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`}
       </Text>
+      {autoMode && (
+        <Text wrap="truncate-end" {...look.quiet}>
+          {trustsHandover ? "Work from Claude or Codex: auto mode acts on it too. Press c to stop that." : "Work from Claude or Codex: waits for you. Press c to let auto mode act on it too."}
+        </Text>
+      )}
+      {autoMode && trustsHandover && unmarked > 0 && (
+        <Text wrap="truncate-end" color={look.you}>
+          {unmarked === 1 ? "1 idea" : `${unmarked} ideas`} from Claude or Codex say{unmarked === 1 ? "s" : ""} nothing on where {unmarked === 1 ? "it" : "they"} came from, so you still approve {unmarked === 1 ? "its plan" : "their plans"}. Press o to mark {unmarked === 1 ? "it" : "them"} as yours.
+        </Text>
+      )}
       {typing && (
         <Box borderStyle="round" borderColor={look.focus} paddingX={1} flexShrink={0}>
           <TextInput
@@ -305,6 +327,8 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
       </Box>
       {turningOn === "auto" ? (
         <Text color={look.you}>◆ Press m again for auto mode. agentx starts your ideas by itself, answers the plan's questions with its own recommendation, and approves each plan after a plan reviewer has read it, and merges a change when nothing in it needs you. You are asked about what is critical. This uses tokens.</Text>
+      ) : turningOn === "own" ? (
+        <Text color={look.you}>◆ Press o again to say that the {unmarked === 1 ? "idea" : `${unmarked} ideas`} that Claude or Codex kept for you {unmarked === 1 ? "is" : "are"} your own. With auto mode trusting Claude, they then skip your approval of the plan. Only do this when no ticket from others shaped them.</Text>
       ) : turningOn === "trust" ? (
         <Text color={look.you}>◆ Press c again, and auto mode also acts on work that Claude or Codex hand over. If Claude says it is your own idea, a plan reviewer approves it. If it is from a ticket, you approve the plan once. Then agentx merges by itself when nothing needs you.</Text>
       ) : turningOn ? (

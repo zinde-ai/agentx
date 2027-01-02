@@ -87,7 +87,7 @@ async function sampleWith(options: { provider?: ScriptedProvider; problem?: stri
     return { text: (content as { text: string }[]).map(({ text }) => text).join("\n"), isError };
   };
   const start = async (args: Record<string, unknown> = {}) => {
-    const { text } = await call("start_run", { project: repo, idea: "Add multiply to math", ...args });
+    const { text } = await call("start_run", { project: repo, idea: "Add multiply to math", source: "own", ...args });
     return { id: /The run is ([a-z0-9-]+)\./.exec(text)![1]!, text };
   };
   return { ...sample, provider, store, client, pushed, opening: () => opening, call, start, openAgentx, newProjects };
@@ -275,9 +275,10 @@ it("refuses folders and ids that are not the user's work", async () => {
   git(repo, "worktree", "add", "--quiet", copy);
   write(root, { "loose/notes.txt": "", "secret/run.json": "{}" });
   const idea = "Add multiply to math";
-  expect(await call("start_run", { project: copy, idea })).toMatchObject({ isError: true, text: expect.stringContaining("agentx itself works in") });
-  expect(await call("start_run", { project: join(root, "loose"), idea })).toMatchObject({ isError: true, text: expect.stringContaining("not a git repository") });
-  expect(await call("start_run", { project: "shop", idea })).toMatchObject({ isError: true, text: expect.stringContaining('no project called "shop"') });
+  expect(await call("start_run", { project: copy, idea })).toMatchObject({ isError: true, text: expect.stringContaining("source") });
+  expect(await call("start_run", { source: "own", project: copy, idea })).toMatchObject({ isError: true, text: expect.stringContaining("agentx itself works in") });
+  expect(await call("start_run", { source: "own", project: join(root, "loose"), idea })).toMatchObject({ isError: true, text: expect.stringContaining("not a git repository") });
+  expect(await call("start_run", { source: "own", project: "shop", idea })).toMatchObject({ isError: true, text: expect.stringContaining('no project called "shop"') });
   expect(await call("check_runs", { run: "../../secret" })).toMatchObject({ isError: true, text: expect.stringContaining("no run called") });
   expect(await store.all()).toEqual([]);
 });
@@ -493,9 +494,9 @@ describe("managing runs", () => {
     expect(one.group).toEqual({ id: expect.stringMatching(/^sell-gift-cards-/), title: "Sell gift cards", after: [] });
     // The same name is the same group.
     expect(two.group).toEqual({ ...one.group, after: [first.id] });
-    expect(await call("start_run", { project: repo, idea: "Add an admin page", later: true, group: "Sell gift cards", after: ["no-such-run"] })).toMatchObject({ isError: true, text: expect.stringContaining("no-such-run") });
-    expect(await call("start_run", { project: repo, idea: "Add an admin page", group: "Sell gift cards" })).toMatchObject({ isError: true, text: expect.stringContaining("Set `later`") });
-    expect(await call("start_run", { project: repo, idea: "Add an admin page", later: true, after: [first.id] })).toMatchObject({ isError: true, text: expect.stringContaining("needs the `group`") });
+    expect(await call("start_run", { source: "own", project: repo, idea: "Add an admin page", later: true, group: "Sell gift cards", after: ["no-such-run"] })).toMatchObject({ isError: true, text: expect.stringContaining("no-such-run") });
+    expect(await call("start_run", { source: "own", project: repo, idea: "Add an admin page", group: "Sell gift cards" })).toMatchObject({ isError: true, text: expect.stringContaining("Set `later`") });
+    expect(await call("start_run", { source: "own", project: repo, idea: "Add an admin page", later: true, after: [first.id] })).toMatchObject({ isError: true, text: expect.stringContaining("needs the `group`") });
     await close();
   });
 

@@ -446,6 +446,8 @@ export function ProjectScreen({ project, rows, others, openEditor, openShell, op
             if (!isOn) setTrustsHandover(false);
             onAutoMode(isOn);
           }}
+          unmarked={workspace.unmarked().length}
+          onMarkOwn={() => void workspace.markOwn().then((count) => tell(count === 1 ? "1 idea is marked as your own." : `${count} ideas are marked as your own.`), fail)}
           onTrustsHandover={(isOn) => {
             setTrustsHandover(isOn);
             onTrustsHandover(isOn);

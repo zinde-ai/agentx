@@ -2,6 +2,12 @@
 
 What changed in each version of agentx. The newest is on top.
 
+## Unreleased
+
+- Claude has to say in `source` whether handed-over work is your own or from a ticket. It was left out, so every run counted as a ticket and asked for your approval.
+- Key `o` in the backlog marks the ideas that Claude or Codex kept for you, without saying where they came from, as your own, in one step. Only you can do this.
+- The backlog says in a line of its own whether auto mode acts on work from Claude or Codex, so that it is not cut off on a narrow window.
+
 ## 0.3.0
 
 - In auto mode, key `c` in the backlog lets auto mode also act on work that Claude or Codex hand over. Claude says in `source` whether it is your own idea, which is approved like a typed one, or from a ticket, for which you approve the plan once. A plain change then merges by itself. It is off until you press it.

@@ -290,7 +290,7 @@ describe("agentx for other AI tools", () => {
     const client = new Client({ name: "claude-code", version: "1" });
     await client.connect(new StdioClientTransport({ command: "agentx", args: ["mcp"], env, cwd: home }));
     const call = async (name: string, args: Record<string, unknown>) => ((await client.callTool({ name, arguments: args })).content as { text: string }[]).map(({ text }) => text).join("\n");
-    const run = /The run is ([a-z0-9-]+)\./.exec(await call("start_run", { project: repo, idea: "Sell gift cards", later: true }))![1]!;
+    const run = /The run is ([a-z0-9-]+)\./.exec(await call("start_run", { project: repo, idea: "Sell gift cards", source: "own", later: true }))![1]!;
     const archive = () => call("manage_run", { action: "archive", title: "Sell gift cards", run });
     expect(await archive()).toContain("Open `agentx` on this computer once first");
     write(env.AGENTX_HOME, { "saw-warning": "" });
