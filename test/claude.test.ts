@@ -76,7 +76,7 @@ describe("Claude provider", { concurrent: false }, () => {
 
   it("gives a reading agent no way to write, run commands, or read elsewhere", async () => {
     const { results, cwd } = await runAgent([], [
-      { name: "Read", input: { file_path: join(tmpdir(), "..", "etc", "hostname") } },
+      { name: "Read", input: { file_path: "/etc/hostname" } },
       { name: "Write", input: { file_path: "new.txt", content: "x" } },
       { name: "Bash", input: { command: "touch new.txt", description: "x" } },
     ]);
