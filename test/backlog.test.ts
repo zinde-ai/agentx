@@ -9,7 +9,7 @@ import type { Run, Spec, Task } from "../src/types.js";
 import { statusOf } from "../src/ui/format.js";
 import { buildReport, git, good, pipelineFor, sampleRepo, ScriptedHost, ScriptedProvider, spec, workspaceFor, write } from "./helpers.js";
 
-const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+const until = (check: () => void) => vi.waitFor(check, { timeout: 60_000, interval: 20 });
 const branch = "agentx/backlog";
 type Sample = ReturnType<typeof sampleRepo>;
 

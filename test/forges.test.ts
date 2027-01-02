@@ -31,8 +31,10 @@ appendFileSync(__dirname + "/requests", JSON.stringify({ request, server: after(
 const answers = JSON.parse(readFileSync(__dirname + "/answers", "utf8"));
 const list = answers[request];
 if (!list) throw new Error("Unexpected request: " + request);
-const answer = list.length > 1 ? list.shift() : list[0];
-writeFileSync(__dirname + "/answers", JSON.stringify(answers));
+const isLeft = list.length > 1;
+const answer = isLeft ? list.shift() : list[0];
+// Only when it changed. Writing the file empties it for a moment, and a request beside this one would read nothing.
+if (isLeft) writeFileSync(__dirname + "/answers", JSON.stringify(answers));
 if (typeof answer === "string") {
   process.stdout.write(JSON.stringify({ message: answer }));
   process.stderr.write("glab: " + answer + "\\n");

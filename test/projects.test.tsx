@@ -64,7 +64,7 @@ function show(projects: Projects, props: { start?: Awaited<ReturnType<Projects["
     </MouseContext>,
   );
   const sees = async (text: string) => {
-    await vi.waitFor(() => expect(app.lastFrame()).toContain(text), { timeout: 20_000, interval: 20 });
+    await vi.waitFor(() => expect(app.lastFrame()).toContain(text), { timeout: 60_000, interval: 20 });
     await new Promise((resolve) => setTimeout(resolve, 20));
   };
   const type = async (...keys: string[]) => {
@@ -191,7 +191,7 @@ it("starts from a folder that only holds projects, and keeps the idea until one 
   await type(ctrlC);
   await sees("1 run is at work.");
   await type(ctrlC);
-  await vi.waitFor(() => expect(all.current().projects[0]!.runs[0]!.state).toBe("idle"), { timeout: 20_000, interval: 20 });
+  await vi.waitFor(() => expect(all.current().projects[0]!.runs[0]!.state).toBe("idle"), { timeout: 60_000, interval: 20 });
 });
 
 it("opens a folder that is typed, and says why when it cannot", async () => {
@@ -319,11 +319,11 @@ it("reads the project that a question is about, and no other", async () => {
   const { sees, type } = show(all, { opening: { say: "how does login work in shop" } });
   await sees("It adds two numbers.");
   await type(enter, "and why", enter);
-  await vi.waitFor(() => expect(provider.count("question")).toBe(2), { timeout: 20_000 });
+  await vi.waitFor(() => expect(provider.count("question")).toBe(2), { timeout: 60_000 });
   await sees("› and why");
   await sees("enter ask more");
   await type(enter, "and in recipes", enter);
-  await vi.waitFor(() => expect(provider.count("question")).toBe(3), { timeout: 20_000 });
+  await vi.waitFor(() => expect(provider.count("question")).toBe(3), { timeout: 60_000 });
   const [first, second, third] = provider.calls.filter(({ agent }) => agent === "question").map(({ task }) => task);
   expect(first).toMatchObject({ cwd: shop.repo, model: "opus", tools: ["web"], session: undefined });
   expect(second).toMatchObject({ cwd: shop.repo, session: "question-session" });

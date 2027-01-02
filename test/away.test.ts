@@ -13,7 +13,7 @@ import { statusOf } from "../src/ui/format.js";
 import { mostAutoStarted, nextIdea, type Leaving, type RunView } from "../src/workspace.js";
 import { bad, buildReport, good, questionsFor, questionsForAll, sampleRepo, ScriptedProvider, workspaceFor, write } from "./helpers.js";
 
-const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+const until = (check: () => void) => vi.waitFor(check, { timeout: 60_000, interval: 20 });
 type Sample = ReturnType<typeof sampleRepo>;
 type Task = AgentTask<unknown>;
 

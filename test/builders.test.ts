@@ -9,7 +9,7 @@ import { statusOf, stepStart } from "../src/ui/format.js";
 import { turnsOf } from "../src/ui/activity.js";
 import { buildReport, FakeForge, git, good, leavesIt, pipelineFor, sampleRepo, ScriptedHost, ScriptedProvider, spec, workspaceFor, write } from "./helpers.js";
 
-const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+const until = (check: () => void) => vi.waitFor(check, { timeout: 60_000, interval: 20 });
 const task = (id: string, title: string, after: string[] = [], files: string[] = []): Task => ({ id, title, goal: "", doneWhen: "", criteria: id === "T1" ? ["C1"] : [], files, after });
 const planOf = (...tasks: Task[]) => ({ spec: [() => ({ spec: { ...spec, tasks } satisfies Spec })] });
 

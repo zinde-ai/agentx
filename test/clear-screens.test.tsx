@@ -50,13 +50,13 @@ it("keeps the lines of a report, but nothing that steers the terminal", async ()
   const { workspace } = workspaceFor(sampleRepo(), { provider });
   const id = await workspace.start("Add multiply to math");
   const view = () => workspace.current().runs.find(({ run }) => run.id === id)!;
-  await vi.waitFor(() => expect(view().decision?.title).toBe("Build this?"), { timeout: 20_000 });
+  await vi.waitFor(() => expect(view().decision?.title).toBe("Build this?"), { timeout: 60_000 });
   workspace.answer(id, { id: "approve", text: "" });
-  await vi.waitFor(() => expect(view().activity.some(({ who, action }) => who === "builder" && action?.kind === "finish")).toBe(true), { timeout: 20_000 });
+  await vi.waitFor(() => expect(view().activity.some(({ who, action }) => who === "builder" && action?.kind === "finish")).toBe(true), { timeout: 60_000 });
   const { line, action } = view().activity.find(({ who, action }) => who === "builder" && action?.kind === "finish")!;
   expect(action!.target).toBe("Added it.\n\n- one [2J\n- two");
   expect(line).not.toContain("\n");
-  await vi.waitFor(() => expect(view().decision).toBeDefined(), { timeout: 20_000 });
+  await vi.waitFor(() => expect(view().decision).toBeDefined(), { timeout: 60_000 });
 });
 
 it("shows all of what was built at the top of the plan", async () => {

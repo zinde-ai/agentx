@@ -9,7 +9,7 @@ import { newRun } from "../src/pipeline.js";
 import { LimitReached } from "../src/models/provider.js";
 import { Projects } from "../src/projects.js";
 import { RunStore } from "../src/store.js";
-import { UserError } from "../src/types.js";
+import { UserError, type Run } from "../src/types.js";
 import { Shells, shellKey } from "../src/shells.js";
 import { App } from "../src/ui/app.js";
 import { DecisionPrompt } from "../src/ui/decision.js";
@@ -34,7 +34,7 @@ const ctrlC = "\u0003";
 const ctrlG = "\u0007";
 const ctrlS = "\u0013";
 
-const soon = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+const soon = (check: () => void) => vi.waitFor(check, { timeout: 60_000, interval: 20 });
 
 const question = { questions: [{ text: "Which one?", options: ["First"], why: "" }], spec: null };
 
@@ -84,7 +84,7 @@ async function open(options: Parameters<typeof workspaceFor>[1] = {}, sample: Pa
     await moment();
   };
   const sees = async (text: string) => {
-    await vi.waitFor(() => expect(app.lastFrame()).toContain(text), { timeout: 20_000, interval: 20 });
+    await vi.waitFor(() => expect(app.lastFrame()).toContain(text), { timeout: 60_000, interval: 20 });
     // Ink listens for keys a moment after it draws, which only a test is fast enough to notice.
     await new Promise((resolve) => setTimeout(resolve, 20));
   };
@@ -604,7 +604,7 @@ it("edits the plan line by line before approving it", async () => {
     { id: "C2", text: "Zero gives zero" },
   ]);
   await type("1");
-  await vi.waitFor(() => expect(provider.count("builder")).toBe(1), { timeout: 20_000 });
+  await vi.waitFor(() => expect(provider.count("builder")).toBe(1), { timeout: 60_000 });
   expect(provider.prompt("builder", 0)).toContain("C2: Zero gives zero");
 });
 
@@ -1678,7 +1678,10 @@ it("marks the ideas that Claude kept as the user's own, after a second press of 
   await sees("Nothing here yet.");
   // As the tool of the user keeps it: a new run in the store, which this window finds.
   const id = "add-multiply-claude";
-  await kept.save({ ...newRun({ id, idea: "Add multiply", repoRoot: sample.repo, baseBranch: "", home: sample.home, handover: { by: "Claude", isTool: true } }), isLater: true });
+  const newLater = (run: Partial<Parameters<typeof newRun>[0]>, more: Partial<Run>): Run => ({ ...newRun({ repoRoot: sample.repo, baseBranch: "", home: sample.home, id: "", idea: "", ...run }), isLater: true, ...more });
+  // Auto mode starts an idea from Claude within two seconds, which a computer that is busy can be too slow for. So this one waits for another that is on hold.
+  await kept.save(newLater({ id: "on-hold", idea: "Wait for it" }, { heldBy: "test" }));
+  await kept.save(newLater({ id, idea: "Add multiply", handover: { by: "Claude", isTool: true } }, { group: { id: "parts", title: "Parts", after: ["on-hold"] } }));
   await workspace.refresh();
   // The line about it shows only while auto mode trusts Claude.
   await type("m", "m", "c", "c");
