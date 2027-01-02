@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { whatHappensNext } from "../src/mcp.js";
 import { isAutoMode, isTrustingHandover } from "../src/projects.js";
-import { pipelineFor, sampleFiles, sampleRepo, ScriptedHost, ScriptedProvider, spec } from "./helpers.js";
+import { RunStore } from "../src/store.js";
+import { pipelineFor, sampleFiles, sampleRepo, ScriptedHost, ScriptedProvider, spec, workspaceFor } from "./helpers.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -234,5 +235,27 @@ describe("what Claude is told about a new run", () => {
     expect(whatHappensNext(list(true, true), "/work/shop", undefined, true)).toContain("the user approves the plan once");
     expect(whatHappensNext(list(true, true), "/work/shop", undefined)).toContain("Do not ask the user about the plan or the merge");
     expect(whatHappensNext(list(true, true), "/work/shop", "ticket")).toContain("the user approves the plan once");
+  });
+});
+
+describe("marking the ideas of Claude as the user's own", () => {
+  it("marks only the ideas that a tool kept without a source, and leaves the others", async () => {
+    const sample = sampleRepo();
+    const store = new RunStore(sample.home);
+    const { workspace } = workspaceFor(sample, { store });
+    const [bare, ticket, typed, shared] = [await workspace.keep("Bare"), await workspace.keep("Ticket"), await workspace.keep("Typed"), await workspace.keep("Shared")];
+    const set = async (id: string, change: Partial<Awaited<ReturnType<typeof store.load>>>) => store.save({ ...(await store.load(id)), ...change });
+    await set(bare, { handover: { by: "Claude", isTool: true } });
+    await set(ticket, { handover: { by: "Claude", isTool: true, source: "ticket" } });
+    await set(shared, { handover: { by: "Alex" } });
+    await workspace.refresh();
+    expect(workspace.unmarked()).toEqual([bare]);
+    expect(await workspace.markOwn()).toBe(1);
+    expect((await store.load(bare)).handover).toMatchObject({ by: "Claude", isTool: true, source: "own" });
+    expect((await store.load(ticket)).handover?.source).toBe("ticket");
+    expect((await store.load(typed)).handover).toBeUndefined();
+    expect((await store.load(shared)).handover).toEqual({ by: "Alex" });
+    expect(workspace.unmarked()).toEqual([]);
+    expect(await workspace.markOwn()).toBe(0);
   });
 });

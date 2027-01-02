@@ -402,6 +402,30 @@ export class Workspace {
     this.nameSoon();
   }
 
+  /** The ideas for later that a tool of the user kept without saying where they came from. */
+  unmarked(): string[] {
+    return [...this.runs.values()].filter(({ run }) => run.isLater && !run.heldBy && run.handover?.isTool && !run.handover.source).map(({ run }) => run.id);
+  }
+
+  /**
+   * The user says that the ideas for later that Claude or Codex kept for them are their own. Only the user can do this, in this window: no tool can.
+   * Ideas that came through the shared backlog stay as they are. Returns how many it marked.
+   */
+  async markOwn(): Promise<number> {
+    let marked = 0;
+    for (const id of this.unmarked()) {
+      await this.alone(id, async () => {
+        const run = await this.options.store.load(id);
+        if (!run.isLater || !run.handover?.isTool || run.handover.source) return;
+        run.handover = { ...run.handover, source: "own" };
+        await this.options.store.save(run);
+        this.patch(id, { run, state: "idle" });
+        marked += 1;
+      });
+    }
+    return marked;
+  }
+
   /** Changes the tasks of a run, at work or not. Returns what to tell the user. */
   async changeTasks(id: string, change: TaskChange): Promise<string> {
     const item = this.runs.get(id);

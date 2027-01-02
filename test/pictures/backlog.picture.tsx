@@ -40,7 +40,7 @@ it("the backlog: an idea with its tasks, and ideas for later", async () => {
       runs={[coupons, search, later("dark", "Add a dark mode"), gift("cards", "Store gift cards", []), gift("field", "Add a checkout field for gift cards", ["cards"]), gift("admin", "List gift cards on the admin page", ["cards"])]} shared={{ others: [wishes] }}
       above={[{ name: "Projects", go: nothing }, { name: "shop", go: nothing }]} width={108} height={28}
       selected="field" onSelect={nothing} onOpen={nothing} onToggle={nothing} onChange={nothing} onKeep={nothing} onReword={nothing}
-      startsIdeas={false} autoMode={false} trustsHandover={false} onTrustsHandover={nothing} onStartIdeas={nothing} onAutoMode={nothing} onWhere={nothing} onDelete={nothing} onBack={nothing}
+      startsIdeas={false} autoMode={false} trustsHandover={false} onTrustsHandover={nothing} unmarked={0} onMarkOwn={nothing} onStartIdeas={nothing} onAutoMode={nothing} onWhere={nothing} onDelete={nothing} onBack={nothing}
     />,
     { columns: 110, rows: 28, sees: "Backlog" },
   );

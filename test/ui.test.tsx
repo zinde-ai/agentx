@@ -1669,3 +1669,24 @@ it("lets auto mode trust work from Claude after a second press of c, and takes t
   await type("m", "m");
   await sees("Work from Claude or Codex: waits for you");
 });
+
+it("marks the ideas that Claude kept as the user's own, after a second press of o", async () => {
+  const sample = sampleRepo();
+  const kept = new RunStore(sample.home);
+  const { type, sees, frame, workspace } = await open({ store: kept }, sample);
+  await type("\u0014");
+  await sees("Nothing here yet.");
+  // As the tool of the user keeps it: a new run in the store, which this window finds.
+  const id = "add-multiply-claude";
+  await kept.save({ ...newRun({ id, idea: "Add multiply", repoRoot: sample.repo, baseBranch: "", home: sample.home, handover: { by: "Claude", isTool: true } }), isLater: true });
+  await workspace.refresh();
+  // The line about it shows only while auto mode trusts Claude.
+  await type("m", "m", "c", "c");
+  await sees("1 idea from Claude or Codex says nothing on where it came from");
+  await type("o");
+  await sees("Press o again to say that the idea");
+  await type("o");
+  await sees("1 idea is marked as your own.");
+  expect((await kept.load(id)).handover).toMatchObject({ source: "own" });
+  expect(frame()).not.toContain("says nothing on where");
+});
