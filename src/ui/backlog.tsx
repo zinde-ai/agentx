@@ -264,11 +264,16 @@ export function BacklogScreen({ runs, shared, above, width, height, selected, on
           : autoMode && startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : autoMode
-              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan, and a plain change merges by itself.${trustsHandover ? " It also acts on work from Claude." : " Work from Claude waits for you (c)."} ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
+              ? `Auto mode: ideas start by themselves, and a plan reviewer approves each plan, and a plain change merges by itself. ${next ? "The next idea starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`
           : startProblem
             ? `✗ Could not start the next idea, agentx tries again: ${startProblem.replace(/\s+/g, " ")}`
             : `Your ideas start by themselves, one after the other. ${next ? "The next one starts in a moment." : `At most ${mostAutoStarted} are open at a time.`}`}
       </Text>
+      {autoMode && (
+        <Text wrap="truncate-end" {...look.quiet}>
+          {trustsHandover ? "Work from Claude or Codex: auto mode acts on it too. Press c to stop that." : "Work from Claude or Codex: waits for you. Press c to let auto mode act on it too."}
+        </Text>
+      )}
       {typing && (
         <Box borderStyle="round" borderColor={look.focus} paddingX={1} flexShrink={0}>
           <TextInput

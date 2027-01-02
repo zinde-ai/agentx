@@ -2,6 +2,10 @@
 
 What changed in each version of agentx. The newest is on top.
 
+## Unreleased
+
+- The backlog says in a line of its own whether auto mode acts on work from Claude or Codex, so that it is not cut off on a narrow window.
+
 ## 0.3.0
 
 - In auto mode, key `c` in the backlog lets auto mode also act on work that Claude or Codex hand over. Claude says in `source` whether it is your own idea, which is approved like a typed one, or from a ticket, for which you approve the plan once. A plain change then merges by itself. It is off until you press it.

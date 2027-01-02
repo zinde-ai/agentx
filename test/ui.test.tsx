@@ -1649,3 +1649,23 @@ it("turns auto mode on after a second press, and off again", async () => {
   await sees("Ideas wait until you start them.");
   await soon(() => expect(JSON.parse(readFileSync(join(sample.home, "projects.json"), "utf8"))[0].autoMode).toBeUndefined());
 });
+
+it("lets auto mode trust work from Claude after a second press of c, and takes that back with auto mode", async () => {
+  const sample = sampleRepo();
+  const { type, sees, frame } = await open({}, sample);
+  const saved = () => JSON.parse(readFileSync(join(sample.home, "projects.json"), "utf8"))[0];
+  await type("\u0014");
+  expect(frame()).not.toContain("trust Claude's work");
+  await type("m", "m");
+  await sees("Work from Claude or Codex: waits for you");
+  await type("c");
+  await sees("Press c again");
+  await type("c");
+  await sees("auto mode acts on it too");
+  await soon(() => expect(saved()).toMatchObject({ path: sample.repo, autoMode: true, trustsHandover: true }));
+  await type("m");
+  await sees("Ideas wait until you start them.");
+  await soon(() => expect(saved().trustsHandover).toBeUndefined());
+  await type("m", "m");
+  await sees("Work from Claude or Codex: waits for you");
+});
