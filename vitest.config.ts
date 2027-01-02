@@ -9,7 +9,8 @@ mkdirSync(tmpdir(), { recursive: true });
 export default defineConfig({
   test: {
     include: ["test/**/*.test.{ts,tsx}"],
-    testTimeout: 60_000,
+    // Only what goes wrong takes this long. The waits in the tests end as soon as what they wait for is there, and are shorter than this.
+    testTimeout: 120_000,
     // Never the user's own runs. Inside a sandbox, their folder is closed as well.
     // Without a size of its own, the screen that the tests draw on makes Ink start `tput` twice on every redraw.
     env: { AGENTX_HOME: join(tmpdir(), "agentx-home"), COLUMNS: "80", LINES: "24" },

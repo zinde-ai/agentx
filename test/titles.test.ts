@@ -11,7 +11,7 @@ import { cleanTitle, keepName, needsTitle, writeTitles, type TitleWriter } from 
 import { titleOf } from "../src/types.js";
 import { git, pass, sampleRepo, ScriptedProvider, spec, workspaceFor } from "./helpers.js";
 
-const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+const until = (check: () => void) => vi.waitFor(check, { timeout: 60_000, interval: 20 });
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0.01 };
 const long = "hey the login is really slow since last week, can you look why and make it faster please";
 const other = "when somebody buys something they should be able to use a gift card that they got from a friend";

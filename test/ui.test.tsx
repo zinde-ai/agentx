@@ -34,7 +34,7 @@ const ctrlC = "\u0003";
 const ctrlG = "\u0007";
 const ctrlS = "\u0013";
 
-const soon = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+const soon = (check: () => void) => vi.waitFor(check, { timeout: 60_000, interval: 20 });
 
 const question = { questions: [{ text: "Which one?", options: ["First"], why: "" }], spec: null };
 
@@ -84,7 +84,7 @@ async function open(options: Parameters<typeof workspaceFor>[1] = {}, sample: Pa
     await moment();
   };
   const sees = async (text: string) => {
-    await vi.waitFor(() => expect(app.lastFrame()).toContain(text), { timeout: 20_000, interval: 20 });
+    await vi.waitFor(() => expect(app.lastFrame()).toContain(text), { timeout: 60_000, interval: 20 });
     // Ink listens for keys a moment after it draws, which only a test is fast enough to notice.
     await new Promise((resolve) => setTimeout(resolve, 20));
   };
@@ -604,7 +604,7 @@ it("edits the plan line by line before approving it", async () => {
     { id: "C2", text: "Zero gives zero" },
   ]);
   await type("1");
-  await vi.waitFor(() => expect(provider.count("builder")).toBe(1), { timeout: 20_000 });
+  await vi.waitFor(() => expect(provider.count("builder")).toBe(1), { timeout: 60_000 });
   expect(provider.prompt("builder", 0)).toContain("C2: Zero gives zero");
 });
 

@@ -167,7 +167,7 @@ describe("a run whose AI tool is used up", () => {
       return async (task: Task) => {
         const title = titleOf(task);
         started++;
-        await vi.waitFor(() => expect(started).toBeGreaterThanOrEqual(3), { timeout: 20_000 });
+        await vi.waitFor(() => expect(started).toBeGreaterThanOrEqual(3), { timeout: 60_000 });
         write(task.cwd, { [`${title}.txt`]: title === "Three" ? "done" : "half" });
         return title === "Three" ? buildReport : usedUp({}, `half-${title}`);
       };

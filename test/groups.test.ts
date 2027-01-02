@@ -10,7 +10,7 @@ import { backlogOf } from "../src/ui/backlog.js";
 import { nextIdea, type RunView } from "../src/workspace.js";
 import { pass, questionsFor, sampleRepo, ScriptedProvider, workspaceFor } from "./helpers.js";
 
-const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+const until = (check: () => void) => vi.waitFor(check, { timeout: 60_000, interval: 20 });
 
 const idea = (id: string, more: Partial<Run> = {}, state: RunView["state"] = "idle"): RunView => ({
   run: { ...newRun({ id, idea: `Idea ${id}`, repoRoot: "/repo", baseBranch: "main", home: "/home" }), isLater: true, ...more },

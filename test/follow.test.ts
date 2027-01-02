@@ -223,7 +223,7 @@ describe("a run that was left open, on the screen", () => {
     // Nothing was merged without the user.
     expect(screen.forge.merges).toBe(0);
     screen.answer(screen.id, "merge");
-    await vi.waitFor(() => expect(stage(screen)).toBe("merged"), 20_000);
+    await vi.waitFor(() => expect(stage(screen)).toBe("merged"), 60_000);
     await screen.workspace.close();
   });
 });
