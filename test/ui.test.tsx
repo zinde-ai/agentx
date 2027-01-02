@@ -9,7 +9,7 @@ import { newRun } from "../src/pipeline.js";
 import { LimitReached } from "../src/models/provider.js";
 import { Projects } from "../src/projects.js";
 import { RunStore } from "../src/store.js";
-import { UserError } from "../src/types.js";
+import { UserError, type Run } from "../src/types.js";
 import { Shells, shellKey } from "../src/shells.js";
 import { App } from "../src/ui/app.js";
 import { DecisionPrompt } from "../src/ui/decision.js";
@@ -1678,7 +1678,10 @@ it("marks the ideas that Claude kept as the user's own, after a second press of 
   await sees("Nothing here yet.");
   // As the tool of the user keeps it: a new run in the store, which this window finds.
   const id = "add-multiply-claude";
-  await kept.save({ ...newRun({ id, idea: "Add multiply", repoRoot: sample.repo, baseBranch: "", home: sample.home, handover: { by: "Claude", isTool: true } }), isLater: true });
+  const newLater = (run: Partial<Parameters<typeof newRun>[0]>, more: Partial<Run>): Run => ({ ...newRun({ repoRoot: sample.repo, baseBranch: "", home: sample.home, id: "", idea: "", ...run }), isLater: true, ...more });
+  // Auto mode starts an idea from Claude within two seconds, which a computer that is busy can be too slow for. So this one waits for another that is on hold.
+  await kept.save(newLater({ id: "on-hold", idea: "Wait for it" }, { heldBy: "test" }));
+  await kept.save(newLater({ id, idea: "Add multiply", handover: { by: "Claude", isTool: true } }, { group: { id: "parts", title: "Parts", after: ["on-hold"] } }));
   await workspace.refresh();
   // The line about it shows only while auto mode trusts Claude.
   await type("m", "m", "c", "c");
