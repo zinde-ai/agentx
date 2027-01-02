@@ -159,7 +159,19 @@ describe("auto mode with work that a tool of the user handed over", () => {
     expect(host.decisions.map(({ title }) => title)).not.toContain("Build this?");
   });
 
-  it.each([["a ticket", "ticket" as const], ["a source that was not said", undefined]])("has the user approve the plan once for %s, and then merges", async (_, source) => {
+  it("counts a bare idea of Claude as the user's own when no source is said and no text was added", async () => {
+    const provider = new ScriptedProvider({ "plan-reviewer": [() => approves] });
+    const host = new ScriptedHost({});
+    const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true, trustsHandover: true });
+    run.handover = { by: "Claude", isTool: true };
+    await pipeline.start();
+    expect(run.error).toBeUndefined();
+    expect(run.stage).toBe("merged");
+    expect(provider.count("plan-reviewer")).toBe(1);
+    expect(host.decisions.map(({ title }) => title)).not.toContain("Build this?");
+  });
+
+  it.each([["a ticket", "ticket" as const], ["a source that was not said, with text added", undefined]])("has the user approve the plan once for %s, and then merges", async (_, source) => {
     const provider = new ScriptedProvider();
     const host = new ScriptedHost({ "Build this?": "approve" });
     const { pipeline, run } = await pipelineFor(sampleRepo(), { provider, host, autoMode: true, trustsHandover: true });
@@ -219,6 +231,8 @@ describe("what Claude is told about a new run", () => {
     expect(whatHappensNext(list(false, false), "/work/shop", "own")).toContain("who then approves the plan");
     expect(whatHappensNext(list(true, false), "/work/shop", "own")).toContain("has not let it act on work that you hand over");
     expect(whatHappensNext(list(true, true), "/work/shop", "own")).toContain("Do not ask the user about the plan or the merge");
-    expect(whatHappensNext(list(true, true), "/work/shop", undefined)).toContain("the user approves the plan once");
+    expect(whatHappensNext(list(true, true), "/work/shop", undefined, true)).toContain("the user approves the plan once");
+    expect(whatHappensNext(list(true, true), "/work/shop", undefined)).toContain("Do not ask the user about the plan or the merge");
+    expect(whatHappensNext(list(true, true), "/work/shop", "ticket")).toContain("the user approves the plan once");
   });
 });

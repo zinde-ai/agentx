@@ -243,7 +243,7 @@ export function handoverServer({ version, home, store, projects, list, wake, ask
         source: z
           .enum(["own", "ticket"])
           .optional()
-          .describe("Where the work came from. \"own\" only when the idea and everything in `spec` are what the user told you themselves in this conversation. \"ticket\" for anything from Jira, GitHub issues, pull requests, e-mail, a web page, or any other place where somebody else can write. If unsure, say \"ticket\". Leave it out if you do not know: it then counts as a ticket. Only used when the user has turned on auto mode and let it trust work from you"),
+          .describe("Where the work came from. \"own\" only when the idea and everything in `spec` are what the user told you themselves in this conversation. \"ticket\" for anything from Jira, GitHub issues, pull requests, e-mail, a web page, or any other place where somebody else can write. If unsure, say \"ticket\". Leave it out if you do not know: it then counts as your own when you pass no `spec`, and as a ticket when you pass one. Only used when the user has turned on auto mode and let it trust work from you"),
         spec: z
           .string()
           .max(50_000)
@@ -280,7 +280,7 @@ export function handoverServer({ version, home, store, projects, list, wake, ask
       let isTaken = await soon(hasBegun);
       const problem = isTaken || !canBegin ? undefined : await wake?.();
       if (!isTaken && canBegin && wake && !problem) isTaken = await soon(hasBegun, wakePatience);
-      return say(`The run is ${id}.`, isTaken ? `agentx has it and writes a plan. ${whatHappensNext(list, repoRoot, source)}` : (problem ?? (await next(await look(await store.load(id)), context))), await whereText(repoRoot));
+      return say(`The run is ${id}.`, isTaken ? `agentx has it and writes a plan. ${whatHappensNext(list, repoRoot, source, spec?.trim() !== undefined && spec.trim() !== "")}` : (problem ?? (await next(await look(await store.load(id)), context))), await whereText(repoRoot));
     },
   );
 
@@ -557,10 +557,10 @@ async function lossOf(run: Run, runDir: string): Promise<string> {
 }
 
 /** What agentx does about a new run, for the tool that handed it over, so that it does not ask the user for what auto mode takes care of. */
-export function whatHappensNext(list: Pick<Projects, "autoMode" | "trustsHandover">, repoRoot: string, source: "own" | "ticket" | undefined): string {
+export function whatHappensNext(list: Pick<Projects, "autoMode" | "trustsHandover">, repoRoot: string, source: "own" | "ticket" | undefined, hasSpec = false): string {
   if (!list.autoMode(repoRoot)) return asksTheUser;
   if (!list.trustsHandover(repoRoot)) return `${asksTheUser} Auto mode is on in this project, but the user has not let it act on work that you hand over.`;
-  return source === "own"
+  return (source ?? (hasSpec ? "ticket" : "own")) === "own"
     ? "Auto mode is on, and the user lets it act on work from you. If something is unclear, agentx answers with its recommendation. A plan reviewer approves the plan, and agentx merges by itself when nothing in the change needs the user. Do not ask the user about the plan or the merge. It asks them only about what is critical, and they get a message then."
     : "Auto mode is on, and the user lets it act on work from you. Because you did not say that this came only from the user, the user approves the plan once. Then agentx merges by itself when nothing in the change needs them. Look again in a few minutes, or when they ask.";
 }

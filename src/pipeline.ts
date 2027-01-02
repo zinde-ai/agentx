@@ -3512,10 +3512,9 @@ export class Pipeline {
       const why = `${handover.by} handed this over, and the ticket may hold text from other people. You can let auto mode trust work from your own tools in the backlog (key c).`;
       return { plan: why, merge: why };
     }
-    if (handover.source !== "own") {
-      return { plan: `${handover.by} ${handover.source === "ticket" ? "says that this came from a ticket, issue or pull request" : "did not say where this came from, so agentx counts it as a ticket"}, and it may hold text from other people. After you approve the plan, agentx merges by itself when nothing in the change needs you.` };
-    }
-    return undefined;
+    // Only the text that Claude adds can carry a ticket. A bare idea of one sentence, with nothing else, counts as the user's own when Claude did not say.
+    if ((handover.source ?? (handover.spec ? "ticket" : "own")) === "own") return undefined;
+    return { plan: `${handover.by} ${handover.source === "ticket" ? "says that this came from a ticket, issue or pull request" : "did not say where this came from, and it added text, so agentx counts it as a ticket"}, and it may hold text from other people. After you approve the plan, agentx merges by itself when nothing in the change needs you.` };
   }
 
   /**
